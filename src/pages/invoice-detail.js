@@ -2,7 +2,7 @@ import * as db from '../services/storage.js';
 import { emptyState, toast, handleError, confirmDialog, actionSheet } from '../components/ui.js';
 import { invoiceBadge } from '../components/badges.js';
 import { openInvoiceForm, openPaymentForm } from '../components/forms.js';
-import { docHTML, printDoc, exportPdf } from '../components/print.js';
+import { docHTML, printDoc, exportPdf, sharePdf, canSharePdf } from '../components/print.js';
 import { invoiceDoc } from '../services/documents.js';
 import { icon } from '../utils/icons.js';
 import { esc, money, fmtDate, waLink } from '../utils/format.js';
@@ -33,6 +33,7 @@ export async function render(el, { params }) {
         ${!cancelled && fin.balance > 0 && inv.state !== 'draft' ? `<button class="btn btn-primary" data-action="pay">${icon('wallet', 18)}<span>${t('Record Payment')}</span></button>` : ''}
         <button class="btn btn-secondary" data-action="print">${icon('printer', 18)}<span>${t('Print')}</span></button>
         <button class="btn btn-secondary" data-action="pdf">${icon('file-down', 18)}<span>${t('PDF')}</span></button>
+        ${canSharePdf() ? `<button class="btn btn-secondary" data-action="share">${icon('share-2', 18)}<span>${t('Share PDF')}</span></button>` : ''}
         <button class="btn btn-secondary btn-icon-only" data-action="more" aria-label="${t('More actions')}">${icon('ellipsis', 18)}</button>
       </div>
     </div>
@@ -67,6 +68,7 @@ export async function render(el, { params }) {
         case 'pay': openPaymentForm({ invoiceId: inv.id }); break;
         case 'print': printDoc(invoiceDoc(inv.id)); break;
         case 'pdf': exportPdf(invoiceDoc(inv.id)); break;
+        case 'share': sharePdf(invoiceDoc(inv.id), { text: t('Invoice {number} from {shop}', { number: inv.number, shop: td(db.getSettings().business.name) }) }); break;
         case 'refresh-cust': refreshInvoiceCustomer(inv.id); toast(t('Customer details updated on invoice')); break;
         case 'more':
           actionSheet(inv.number, [

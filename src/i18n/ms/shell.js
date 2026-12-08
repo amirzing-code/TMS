@@ -104,4 +104,12 @@ export default {
   'To date': 'Hingga tarikh',
   'All dates': 'Semua tarikh',
   'Exported {n} expenses': '{n} perbelanjaan dieksport',
+
+  // components/print.js — share PDF
+  'Share PDF': 'Kongsi PDF',
+  'PDF is ready.': 'PDF sudah sedia.',
+  'Share now': 'Kongsi sekarang',
+  'Could not share the PDF. Use the PDF button to download it instead.': 'PDF tidak dapat dikongsi. Gunakan butang PDF untuk memuat turunnya.',
+  'Invoice {number} from {shop}': 'Invois {number} daripada {shop}',
+  'Receipt {number} from {shop}': 'Resit {number} daripada {shop}',
 };

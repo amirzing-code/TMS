@@ -8,7 +8,7 @@
  */
 
 // @generated-start
-const CACHE_VERSION = 'tms-1010a187b7';
+const CACHE_VERSION = 'tms-2adcf6d12f';
 const PRECACHE = [
   "./",
   "./index.html",

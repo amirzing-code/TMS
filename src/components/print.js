@@ -169,3 +169,49 @@ export async function exportPdf(doc) {
     console.error(e);
   }
 }
+
+/**
+ * True when the browser can share files through the system share sheet
+ * (Chrome on Android, Safari on iPhone/iPad, recent desktop Chrome/Edge/Safari).
+ */
+export function canSharePdf() {
+  try {
+    return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['%PDF'], 'test.pdf', { type: 'application/pdf' })] }));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Build the PDF and open the system share sheet (WhatsApp, Telegram, e-mail, Drive…) with the
+ * file attached. Browsers only allow sharing right after a tap; if building the PDF took too
+ * long, a "Share now" button is shown so one more tap opens the share sheet.
+ */
+export async function sharePdf(doc, { text = '' } = {}) {
+  const close = toast(t('Generating PDF…'), { type: 'info', duration: 0 });
+  let file;
+  try {
+    const pdf = await buildPdf(doc);
+    file = new File([pdf.output('blob')], doc.filename || 'document.pdf', { type: 'application/pdf' });
+    close();
+  } catch (e) {
+    close();
+    handleError(new Error(navigator.onLine ? t('Could not generate the PDF. ') : t('Could not generate the PDF. If this is the first use, connect once so the PDF library can be cached.')));
+    console.error(e);
+    return;
+  }
+  const data = { files: [file], title: file.name, ...(text ? { text } : {}) };
+  const share = async () => {
+    try {
+      await navigator.share(data);
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // the user closed the share sheet
+      if (e?.name === 'NotAllowedError') {
+        toast(t('PDF is ready.'), { type: 'info', duration: 15000, action: { label: t('Share now'), onClick: () => { navigator.share(data).catch((err) => { if (err?.name !== 'AbortError') handleError(new Error(t('Could not share the PDF. Use the PDF button to download it instead.'))); }); } } });
+        return;
+      }
+      handleError(new Error(t('Could not share the PDF. Use the PDF button to download it instead.')));
+    }
+  };
+  await share();
+}

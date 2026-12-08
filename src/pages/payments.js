@@ -1,7 +1,7 @@
 import * as db from '../services/storage.js';
 import { pageHeader, emptyState, paginate, moreButton, toast, handleError, openModal, confirmDialog, options, statCard, badge } from '../components/ui.js';
 import { openPaymentForm } from '../components/forms.js';
-import { docHTML, printDoc, exportPdf } from '../components/print.js';
+import { docHTML, printDoc, exportPdf, sharePdf, canSharePdf } from '../components/print.js';
 import { receiptDoc } from '../services/documents.js';
 import { icon } from '../utils/icons.js';
 import { esc, money, fmtDate } from '../utils/format.js';
@@ -11,7 +11,7 @@ import { searchPayments, deletePayment, PAYMENT_TYPES } from '../services/paymen
 import { PAYMENT_METHODS, methodLabel } from '../services/seed.js';
 import { round2 } from '../utils/format.js';
 import { exportCSV } from '../services/import-export.js';
-import { t } from '../i18n/i18n.js';
+import { t, td } from '../i18n/i18n.js';
 
 const state = { q: '', method: '', from: '', to: '', shown: 50 };
 const custName = (p) => db.getById('customers', p.customerId)?.name || t('Unknown');
@@ -25,10 +25,13 @@ export function viewPayment(id) {
     footer: `<button class="btn btn-ghost text-danger" data-act="delete">${icon('trash-2', 18)}<span>${t('Delete')}</span></button><span class="grow"></span>
       <button class="btn btn-secondary" data-act="edit">${icon('pencil', 18)}<span>${t('Edit')}</span></button>
       <button class="btn btn-secondary" data-act="pdf">${icon('file-down', 18)}<span>${t('PDF')}</span></button>
+      ${canSharePdf() ? `<button class="btn btn-secondary" data-act="share">${icon('share-2', 18)}<span>${t('Share PDF')}</span></button>` : ''}
       <button class="btn btn-primary" data-act="print">${icon('printer', 18)}<span>${t('Print')}</span></button>`,
     onMount(el, close) {
       el.querySelector('[data-act=print]').onclick = () => printDoc(receiptDoc(p.id));
       el.querySelector('[data-act=pdf]').onclick = () => exportPdf(receiptDoc(p.id));
+      const sh = el.querySelector('[data-act=share]');
+      if (sh) sh.onclick = () => sharePdf(receiptDoc(p.id), { text: t('Receipt {number} from {shop}', { number: p.number, shop: td(db.getSettings().business.name) }) });
       el.querySelector('[data-act=edit]').onclick = () => { close(); openPaymentForm({ paymentId: p.id }); };
       el.querySelector('[data-act=delete]').onclick = async () => {
         if (await confirmDialog({ title: t('Delete payment?'), message: t('Delete {number} ({amount})? Invoice and order balances will be recalculated.', { number: p.number, amount: money(p.amount) }), confirmText: t('Delete'), tone: 'danger' })) {
