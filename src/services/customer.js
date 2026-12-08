@@ -1,4 +1,5 @@
 import * as db from './storage.js';
+import { t } from '../i18n/i18n.js';
 
 const clean = (d) => ({
   name: (d.name || '').trim(),
@@ -37,7 +38,7 @@ export function customerLinks(id) {
 export function deleteCustomer(id) {
   const l = customerLinks(id);
   if (l.orders || l.invoices || l.payments) {
-    throw new Error('This customer has orders, invoices or payments. Archive the customer instead so the history stays intact.');
+    throw new Error(t('This customer has orders, invoices or payments. Archive the customer instead so the history stays intact.'));
   }
   return db.transaction(() => {
     for (const m of db.getAll('measurements').filter((x) => x.customerId === id)) db.remove('measurements', m.id);

@@ -39,6 +39,7 @@
     <div class="splash-name">Tailor Management System</div>
     <div class="splash-bar"><span></span></div>
   </div>
+  <script>try { if ((JSON.parse(localStorage.getItem('tms.db.v1') || '{}').settings || {}).app?.language === 'ms') { document.documentElement.lang = 'ms'; document.querySelector('.splash-name').textContent = 'Sistem Pengurusan Tukang Jahit'; } } catch (e) {}</script>
 
   <div id="app" class="app" hidden>
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
@@ -60,6 +61,7 @@
           <span class="search-trigger-ic"></span><span class="search-trigger-text">Search customers, orders, invoices…</span><kbd>Ctrl K</kbd>
         </button>
         <div class="topbar-actions">
+          <button class="lang-btn" id="lang-btn" type="button"></button>
           <span class="net-badge" id="net-badge" role="status" aria-live="polite"></span>
           <button class="icon-btn search-mobile" id="search-btn-m" type="button" aria-label="Search"></button>
           <button class="btn btn-primary quick-btn" id="quick-btn" type="button" aria-haspopup="dialog"></button>

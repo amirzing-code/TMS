@@ -3,6 +3,7 @@
 // orders or payments are ever pre-filled.
 import { uuid, slugKey } from '../utils/id-generator.js';
 import { nowISO } from '../utils/date.js';
+import { t, td, detectLang } from '../i18n/i18n.js';
 
 export function defaultSettings() {
   return {
@@ -22,7 +23,7 @@ export function defaultSettings() {
     appearance: { theme: 'system' },
     backup: { reminder: 'weekly', warnDays: 7 },
     telegram: { enabled: false, endpoint: '', apiKey: '' },
-    app: { dateFormat: 'DD/MM/YYYY', timeFormat: '12h', defaultOrderStatus: 'confirmed', defaultPaymentMethod: 'cash' },
+    app: { language: detectLang(), dateFormat: 'DD/MM/YYYY', timeFormat: '12h', defaultOrderStatus: 'confirmed', defaultPaymentMethod: 'cash' },
     security: { pinEnabled: false, pinHash: '', pinSalt: '', autoLockMinutes: 0 },
     charges: [
       { id: uuid(), name: 'Premium Fabric', amount: 50 },
@@ -98,6 +99,8 @@ export const PAYMENT_METHODS = [
 
 export const EXPENSE_CATEGORIES = ['Fabric', 'Sewing Materials', 'Electricity', 'Rent', 'Staff', 'Equipment', 'Maintenance', 'Transport', 'Other'];
 
-export const statusLabel = (k) => ORDER_STATUSES.find((s) => s.key === k)?.label || k;
+export const statusLabel = (k) => t(ORDER_STATUSES.find((s) => s.key === k)?.label || k);
 export const statusTone = (k) => ORDER_STATUSES.find((s) => s.key === k)?.tone || 'neutral';
-export const methodLabel = (k) => PAYMENT_METHODS.find((m) => m.key === k)?.label || k || '—';
+export const methodLabel = (k) => t(PAYMENT_METHODS.find((m) => m.key === k)?.label || k || '—');
+/** Display label for an expense category (stored in English; custom categories shown as typed). */
+export const categoryLabel = (c) => td(c);

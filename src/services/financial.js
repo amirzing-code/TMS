@@ -13,6 +13,7 @@
 import { getAll, getById, getVersion } from './storage.js';
 import { round2 } from '../utils/format.js';
 import { inRange, monthKey } from '../utils/date.js';
+import { t } from '../i18n/i18n.js';
 
 const cents = (n) => Math.round((Number(n) || 0) * 100);
 const fromCents = (c) => c / 100;
@@ -184,5 +185,5 @@ export function monthlySeries(months) {
 }
 
 export function getCustomerName(id) {
-  return getById('customers', id)?.name || 'Unknown customer';
+  return getById('customers', id)?.name || t('Unknown customer');
 }

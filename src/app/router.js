@@ -3,6 +3,8 @@
 // Pages re-render automatically after data changes unless they export `autoRefresh = false`.
 import * as db from '../services/storage.js';
 import { handleError, hasOpenModal, closeAllModals } from '../components/ui.js';
+import { t } from '../i18n/i18n.js';
+import { esc } from '../utils/format.js';
 
 const routes = [
   ['/dashboard', () => import('../pages/dashboard.js')],
@@ -76,7 +78,7 @@ async function renderRoute({ preserveScroll = false } = {}) {
   const view = document.getElementById('view');
   if (!m) { location.replace('#/dashboard'); return; }
   let mod;
-  try { mod = await m.loader(); } catch (e) { handleError(new Error('Could not load this page. ' + (navigator.onLine ? '' : 'You appear to be offline.'))); console.error(e); return; }
+  try { mod = await m.loader(); } catch (e) { handleError(new Error(t('Could not load this page.') + (navigator.onLine ? '' : ' ' + t('You appear to be offline.')))); console.error(e); return; }
   if (token !== renderToken) return;
   const scrollY = preserveScroll ? window.scrollY : 0;
   const isSame = current && current.path === path;
@@ -87,7 +89,7 @@ async function renderRoute({ preserveScroll = false } = {}) {
     await mod.render(container, { params: m.params, query, refresh, navigate, setQuery });
   } catch (e) {
     handleError(e);
-    container.innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${(e && e.message) || ''}</p><a class="btn btn-primary" href="#/dashboard">Back to Dashboard</a></div>`;
+    container.innerHTML = `<div class="empty"><h3>${t('Something went wrong')}</h3><p>${esc((e && e.message) || '')}</p><a class="btn btn-primary" href="#/dashboard">${t('Back to Dashboard')}</a></div>`;
   }
   if (token !== renderToken) return;
   view.replaceChildren(container);

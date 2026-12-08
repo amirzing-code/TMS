@@ -1,4 +1,5 @@
 import { parseDate } from './date.js';
+import { getLang, t } from '../i18n/i18n.js';
 
 // Formatting preferences are pushed in by the storage service whenever settings change,
 // so this module stays free of storage dependencies.
@@ -13,7 +14,9 @@ export function setFormatPrefs(p = {}) {
   Object.assign(prefs, p);
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_MS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const monthName = (i) => (getLang() === 'ms' ? MONTHS_MS : MONTHS_EN)[i];
 const pad = (n) => String(n).padStart(2, '0');
 
 /** Round to 2 decimal places using integer cents to avoid float drift. */
@@ -44,7 +47,7 @@ export function fmtDate(s) {
   const dd = pad(d.getDate()), mm = pad(d.getMonth() + 1), yyyy = d.getFullYear();
   switch (prefs.dateFormat) {
     case 'YYYY-MM-DD': return `${yyyy}-${mm}-${dd}`;
-    case 'DD MMM YYYY': return `${dd} ${MONTHS[d.getMonth()]} ${yyyy}`;
+    case 'DD MMM YYYY': return `${dd} ${monthName(d.getMonth())} ${yyyy}`;
     case 'MM/DD/YYYY': return `${mm}/${dd}/${yyyy}`;
     default: return `${dd}/${mm}/${yyyy}`;
   }
@@ -55,7 +58,7 @@ export function fmtTime(iso) {
   if (isNaN(d)) return '';
   if (prefs.timeFormat === '24h') return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const h = d.getHours() % 12 || 12;
-  return `${h}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
+  return `${h}:${pad(d.getMinutes())} ${d.getHours() < 12 ? (getLang() === 'ms' ? 'PG' : 'AM') : (getLang() === 'ms' ? 'PTG' : 'PM')}`;
 }
 
 export function fmtDateTime(iso) {
@@ -67,7 +70,7 @@ export function fmtDateTime(iso) {
 
 export function fmtMonth(key) {
   const [y, m] = String(key).split('-');
-  return `${MONTHS[(+m || 1) - 1]} ${y}`;
+  return `${monthName((+m || 1) - 1)} ${y}`;
 }
 
 export function fmtBytes(b) {
@@ -106,6 +109,7 @@ export function waLink(phone, text = '') {
   return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
 
+/** "3 orders" / "1 order". Both forms are translated, e.g. 'order' and 'orders' → 'tempahan'. */
 export function plural(n, word, pl = word + 's') {
-  return `${n} ${n === 1 ? word : pl}`;
+  return `${n} ${t(n === 1 ? word : pl)}`;
 }

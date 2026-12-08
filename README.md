@@ -45,6 +45,7 @@ backups — all in the browser, with no server and no account.
 | **Reports** | Sales, collections, outstanding, expenses, profit & loss, monthly trend, top customers, popular garments, production status, overdue orders. Filters, charts, CSV, PDF and print. |
 | **Backup & Restore** | JSON backup, restore by replace or merge (with a conflict strategy), automatic safety snapshot before a restore, CSV export/import with column mapping. |
 | **Telegram backup** | One-button backup to your private Telegram chat (optional). |
+| **Language** | English or Bahasa Melayu — switch any time with the **EN/BM** button in the top bar, or Settings → Application / More → Language. Invoices, receipts and PDFs follow the chosen language. |
 | **Settings** | Business details and logo, invoice numbering and text, tax, measurement units, currency, date format, theme, backup reminders, optional PIN lock. |
 
 Keyboard shortcuts on desktop: `Ctrl+K` or `/` search · `Alt+N` new order · `Alt+C` new customer ·
@@ -289,6 +290,17 @@ a device is lost.
 
 ---
 
+## Languages (English / Bahasa Melayu)
+
+- The interface language is stored with the settings (`settings.app.language`). On first run it follows the
+  browser language (Malay if the device is set to Malay, otherwise English).
+- Translations live in `src/i18n/ms/*.js`. The English text itself is the key: `t('Save')` → `Simpan`.
+  A missing translation simply shows the English text.
+- Built-in starter data (catalog, measurement templates, default invoice texts, "My Tailor Shop") is
+  displayed in Malay only while it is unchanged; anything you type yourself is always shown exactly as typed.
+- CSV import recognises both English and Malay column headers.
+- To add or fix a translation, edit the right file in `src/i18n/ms/`, then run `python tests/i18n_check.py`.
+
 ## Updating the app
 
 1. Change files.
@@ -313,6 +325,7 @@ python -m http.server 8765 --bind 127.0.0.1
 python tests/smoke.py          # every page on desktop and mobile, no console errors
 python tests/e2e.py            # 60 checks: CRUD, validation, calculations, payments, documents,
                                # backup/restore/merge, CSV, storage-full rollback, PIN, search
+python tests/i18n_check.py     # runs the app in Bahasa Melayu: missing translations, leftover English text
 python tests/pwa_telegram.py   # Worker security checks (run in the browser with Telegram mocked),
                                # app↔Worker integration, PWA installability, offline use,
                                # mobile and tablet layout

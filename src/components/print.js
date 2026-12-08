@@ -2,8 +2,12 @@
 import { esc } from '../utils/format.js';
 import { loadScript } from '../utils/dom.js';
 import { toast, handleError } from './ui.js';
+import { t, td } from '../i18n/i18n.js';
 
 const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
+
+/** The stamp text may already be translated by the document model. */
+const isVoid = (doc) => doc.stamp === 'CANCELLED' || doc.stamp === td('CANCELLED');
 
 export function docHTML(doc) {
   const b = doc.business;
@@ -21,10 +25,10 @@ export function docHTML(doc) {
     </section>
     <table class="doc-table">
       <thead><tr>${doc.table.columns.map((c) => `<th class="${c.align === 'right' ? 'r' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
-      <tbody>${doc.table.rows.map((r) => `<tr>${r.map((cell, i) => `<td class="${doc.table.columns[i]?.align === 'right' ? 'r' : ''}">${nl2br(cell)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${doc.table.columns.length}">No records.</td></tr>`}</tbody>
+      <tbody>${doc.table.rows.map((r) => `<tr>${r.map((cell, i) => `<td class="${doc.table.columns[i]?.align === 'right' ? 'r' : ''}">${nl2br(cell)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${doc.table.columns.length}">${t('No records.')}</td></tr>`}</tbody>
     </table>
     ${doc.totals.length ? `<table class="doc-totals">${doc.totals.map(([k, v, o = {}]) => `<tr class="${o.bold ? 'strong' : ''} ${o.big ? 'big' : ''}"><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
-    ${doc.stamp ? `<div class="doc-stamp ${doc.stamp === 'CANCELLED' ? 'void' : ''}">${esc(doc.stamp)}</div>` : ''}
+    ${doc.stamp ? `<div class="doc-stamp ${isVoid(doc) ? 'void' : ''}">${esc(doc.stamp)}</div>` : ''}
     ${doc.sections.map((s) => `<section class="doc-section"><div class="doc-label">${esc(s.heading)}</div><p>${nl2br(s.text)}</p></section>`).join('')}
     ${doc.footer ? `<footer class="doc-footer">${nl2br(doc.footer)}</footer>` : ''}
   </article>`;
@@ -127,8 +131,8 @@ export async function buildPdf(doc) {
   }
 
   if (doc.stamp) {
-    pdf.setFont('helvetica', 'bold').setFontSize(22).setTextColor(...(doc.stamp === 'CANCELLED' ? [220, 38, 38] : [22, 163, 74]));
-    pdf.text(doc.stamp, M, y - 4);
+    pdf.setFont('helvetica', 'bold').setFontSize(22).setTextColor(...(isVoid(doc) ? [220, 38, 38] : [22, 163, 74]));
+    pdf.text(pdfSafe(doc.stamp), M, y - 4);
   }
 
   // Sections
@@ -146,22 +150,22 @@ export async function buildPdf(doc) {
     pdf.setPage(i);
     pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...muted);
     if (doc.footer) pdf.text(pdf.splitTextToSize(pdfSafe(doc.footer), W - 2 * M - 30), M, H - 10);
-    pdf.text(`Page ${i} of ${pages}`, W - M, H - 10, { align: 'right' });
+    pdf.text(pdfSafe(t('Page {i} of {n}', { i, n: pages })), W - M, H - 10, { align: 'right' });
   }
   return pdf;
 }
 
 /** Export a document model as a downloaded PDF file. */
 export async function exportPdf(doc) {
-  const close = toast('Generating PDF…', { type: 'info', duration: 0 });
+  const close = toast(t('Generating PDF…'), { type: 'info', duration: 0 });
   try {
     const pdf = await buildPdf(doc);
     pdf.save(doc.filename || 'document.pdf');
     close();
-    toast('PDF downloaded');
+    toast(t('PDF downloaded'));
   } catch (e) {
     close();
-    handleError(new Error('Could not generate the PDF. ' + (navigator.onLine ? '' : 'If this is the first use, connect once so the PDF library can be cached.')));
+    handleError(new Error(navigator.onLine ? t('Could not generate the PDF. ') : t('Could not generate the PDF. If this is the first use, connect once so the PDF library can be cached.')));
     console.error(e);
   }
 }

@@ -4,6 +4,7 @@ import { COLLECTIONS, SCHEMA_VERSION, APP_VERSION } from './storage.js';
 import { download } from '../utils/dom.js';
 import { fileStamp, nowISO, daysBetween, today } from '../utils/date.js';
 import { saveSnapshot } from './idb.js';
+import { t } from '../i18n/i18n.js';
 
 export const BACKUP_FORMAT = 'tms-backup';
 
@@ -11,7 +12,8 @@ const LABELS = {
   customers: 'Customers', measurementTemplates: 'Measurement Templates', measurements: 'Measurements',
   clothingTypes: 'Clothing Types', orders: 'Orders', invoices: 'Invoices', payments: 'Payments', expenses: 'Expenses',
 };
-export const collectionLabel = (c) => LABELS[c] || c;
+/** Display label for a collection (already translated). */
+export const collectionLabel = (c) => (LABELS[c] ? t(LABELS[c]) : c);
 
 export function backupFilename(d = new Date(), sep = '-') {
   return `TMS_Backup_${fileStamp(d, sep)}.json`;
@@ -56,30 +58,30 @@ const NUMBERED = { orders: 'number', invoices: 'number', payments: 'number', cus
  */
 export function validateBackup(obj) {
   const errors = [], warnings = [];
-  if (!obj || typeof obj !== 'object') return { ok: false, errors: ['The file is not a valid JSON backup.'], warnings };
+  if (!obj || typeof obj !== 'object') return { ok: false, errors: [t('The file is not a valid JSON backup.')], warnings };
   // Accept both the wrapped backup format and a raw database export.
   const data = obj.format === BACKUP_FORMAT || obj.data ? obj.data : (obj.customers && obj.meta ? obj : null);
-  if (!data || typeof data !== 'object') return { ok: false, errors: ['This file does not look like a Tailor Management System backup (no data section found).'], warnings };
+  if (!data || typeof data !== 'object') return { ok: false, errors: [t('This file does not look like a Tailor Management System backup (no data section found).')], warnings };
   const schemaVersion = Number(obj.schemaVersion ?? data.meta?.schemaVersion ?? 1);
-  if (schemaVersion > SCHEMA_VERSION) errors.push(`This backup was made by a newer version of the app (schema ${schemaVersion}). Please update the app first.`);
+  if (schemaVersion > SCHEMA_VERSION) errors.push(t('This backup was made by a newer version of the app (schema {version}). Please update the app first.', { version: schemaVersion }));
 
   for (const c of COLLECTIONS) {
-    if (data[c] === undefined) { warnings.push(`${collectionLabel(c)}: section missing — treated as empty.`); continue; }
-    if (!Array.isArray(data[c])) { errors.push(`${collectionLabel(c)}: expected a list of records.`); continue; }
+    if (data[c] === undefined) { warnings.push(t('{section}: section missing — treated as empty.', { section: collectionLabel(c) })); continue; }
+    if (!Array.isArray(data[c])) { errors.push(t('{section}: expected a list of records.', { section: collectionLabel(c) })); continue; }
     const ids = new Set(), nums = new Set();
     data[c].forEach((r, i) => {
-      if (!r || typeof r !== 'object') { errors.push(`${collectionLabel(c)} #${i + 1}: invalid record.`); return; }
-      if (!r.id || typeof r.id !== 'string') errors.push(`${collectionLabel(c)} #${i + 1}: missing ID.`);
-      else if (ids.has(r.id)) errors.push(`${collectionLabel(c)}: duplicate ID ${r.id}.`);
+      if (!r || typeof r !== 'object') { errors.push(t('{section} #{n}: invalid record.', { section: collectionLabel(c), n: i + 1 })); return; }
+      if (!r.id || typeof r.id !== 'string') errors.push(t('{section} #{n}: missing ID.', { section: collectionLabel(c), n: i + 1 }));
+      else if (ids.has(r.id)) errors.push(t('{section}: duplicate ID {id}.', { section: collectionLabel(c), id: r.id }));
       else ids.add(r.id);
       for (const f of REQUIRED[c] || []) {
-        if (r[f] === undefined || r[f] === null || r[f] === '') errors.push(`${collectionLabel(c)} #${i + 1}: missing required field "${f}".`);
+        if (r[f] === undefined || r[f] === null || r[f] === '') errors.push(t('{section} #{n}: missing required field "{field}".', { section: collectionLabel(c), n: i + 1, field: f }));
       }
       const nf = NUMBERED[c];
-      if (nf && r[nf]) { if (nums.has(r[nf])) errors.push(`${collectionLabel(c)}: duplicate number ${r[nf]}.`); nums.add(r[nf]); }
+      if (nf && r[nf]) { if (nums.has(r[nf])) errors.push(t('{section}: duplicate number {number}.', { section: collectionLabel(c), number: r[nf] })); nums.add(r[nf]); }
     });
   }
-  if (errors.length > 30) errors.splice(30, errors.length - 30, `…and more errors.`);
+  if (errors.length > 30) errors.splice(30, errors.length - 30, t('…and more errors.'));
 
   // Referential integrity (warnings): broken links are reported, not silently dropped.
   if (!errors.length) {
@@ -91,16 +93,16 @@ export function validateBackup(obj) {
     const brokenPays = (data.payments || []).filter((p) => !invIds.has(p.invoiceId)).length;
     const brokenMeas = (data.measurements || []).filter((m) => !custIds.has(m.customerId)).length;
     const brokenInv = (data.invoices || []).filter((i) => !custIds.has(i.customerId) || (i.orderId && !has('orders', i.orderId))).length;
-    if (brokenOrders) warnings.push(`${brokenOrders} order(s) reference customers that are not in the backup.`);
-    if (brokenInv) warnings.push(`${brokenInv} invoice(s) reference missing customers or orders.`);
-    if (brokenPays) warnings.push(`${brokenPays} payment(s) reference invoices that are not in the backup.`);
-    if (brokenMeas) warnings.push(`${brokenMeas} measurement(s) reference missing customers.`);
+    if (brokenOrders) warnings.push(t('{n} order(s) reference customers that are not in the backup.', { n: brokenOrders }));
+    if (brokenInv) warnings.push(t('{n} invoice(s) reference missing customers or orders.', { n: brokenInv }));
+    if (brokenPays) warnings.push(t('{n} payment(s) reference invoices that are not in the backup.', { n: brokenPays }));
+    if (brokenMeas) warnings.push(t('{n} measurement(s) reference missing customers.', { n: brokenMeas }));
   }
 
   const counts = Object.fromEntries(COLLECTIONS.map((c) => [c, Array.isArray(data[c]) ? data[c].length : 0]));
   return {
     ok: errors.length === 0, errors, warnings, data,
-    info: { backupAt: obj.backupAt || data.meta?.lastModifiedAt || null, appVersion: obj.appVersion || data.meta?.appVersion || 'unknown', schemaVersion, counts, businessName: data.settings?.business?.name || '' },
+    info: { backupAt: obj.backupAt || data.meta?.lastModifiedAt || null, appVersion: obj.appVersion || data.meta?.appVersion || t('unknown'), schemaVersion, counts, businessName: data.settings?.business?.name || '' },
   };
 }
 
@@ -112,7 +114,7 @@ export async function safetySnapshot(reason, { downloadCopy = true } = {}) {
   let saved = false;
   try { await saveSnapshot(json, reason); saved = true; } catch (e) { console.warn('Snapshot failed', e); }
   if (downloadCopy) download(new Blob([json], { type: 'application/json' }), `TMS_PreRestore_${fileStamp()}.json`);
-  if (!saved && !downloadCopy) throw new Error('Could not save a safety copy of the current data. Restore cancelled.');
+  if (!saved && !downloadCopy) throw new Error(t('Could not save a safety copy of the current data. Restore cancelled.'));
   return saved;
 }
 

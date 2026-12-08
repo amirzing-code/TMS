@@ -1,12 +1,16 @@
 // Report definitions. Each report returns { columns, rows, summary, chart } from real records.
 import * as db from './storage.js';
 import { orderFinance, invoiceFinance, itemTotal, summary as finSummary, customerFinance } from './financial.js';
-import { statusLabel, methodLabel, ORDER_STATUSES, PAYMENT_METHODS, EXPENSE_CATEGORIES } from './seed.js';
+import { statusLabel, methodLabel, categoryLabel, ORDER_STATUSES, PAYMENT_METHODS, EXPENSE_CATEGORIES } from './seed.js';
 import { INVOICE_STATUS } from './invoice.js';
 import { PAYMENT_TYPES } from './payment.js';
 import { dueInfo, isOverdue, orderSummaryText } from './order.js';
 import { inRange, monthKey, yearOf, today } from '../utils/date.js';
 import { money, fmtDate, fmtMonth, round2 } from '../utils/format.js';
+import { t, td, getLang } from '../i18n/i18n.js';
+
+/** Same English text, different Malay wording depending on context (e.g. invoice vs order due date). */
+const tCtx = (en, key) => (getLang() === 'en' ? en : t(key));
 
 export const REPORTS = [
   { key: 'daily', label: 'Daily Sales' },
@@ -21,8 +25,8 @@ export const REPORTS = [
   { key: 'clothing', label: 'Clothing Type Sales Report' },
 ];
 
-const M = (label, value) => ({ label, value, align: 'right', money: true });
-const custName = (id) => db.getById('customers', id)?.name || 'Unknown';
+const M = (label, value) => ({ label: t(label), value, align: 'right', money: true });
+const custName = (id) => db.getById('customers', id)?.name || t('Unknown');
 
 /** Orders matching the common filters. */
 function filteredOrders(f, { dateField = 'orderDate' } = {}) {
@@ -49,11 +53,11 @@ function periodReport(f, keyFn, labelFn, label) {
   const rows = [...buckets.values()].sort((a, b) => a.period.localeCompare(b.period)).map((b) => ({ ...b, net: round2(b.received - b.expenses), label: labelFn(b.period) }));
   const tot = (k) => round2(rows.reduce((a, r) => a + r[k], 0));
   return {
-    columns: [{ label, value: (r) => r.label }, { label: 'Orders', value: (r) => r.orders, align: 'right' }, M('Sales Revenue', (r) => r.sales), M('Payments Received', (r) => r.received), M('Expenses', (r) => r.expenses), M('Net Cash Flow', (r) => r.net)],
+    columns: [{ label: t(label), value: (r) => r.label }, { label: t('Orders'), value: (r) => r.orders, align: 'right' }, M('Sales Revenue', (r) => r.sales), M('Payments Received', (r) => r.received), M('Expenses', (r) => r.expenses), M('Net Cash Flow', (r) => r.net)],
     rows,
-    summary: [{ label: 'Sales Revenue', value: money(tot('sales')) }, { label: 'Payments Received', value: money(tot('received')) }, { label: 'Expenses', value: money(tot('expenses')) }, { label: 'Net Cash Flow', value: money(tot('net')) }],
-    totalsRow: { label: 'Total', orders: rows.reduce((a, r) => a + r.orders, 0), sales: tot('sales'), received: tot('received'), expenses: tot('expenses'), net: tot('net') },
-    chart: { type: 'bar', labels: rows.map((r) => r.label), datasets: [{ label: 'Sales Revenue', data: rows.map((r) => r.sales) }, { label: 'Payments Received', data: rows.map((r) => r.received) }, { label: 'Expenses', data: rows.map((r) => r.expenses) }] },
+    summary: [{ label: t('Sales Revenue'), value: money(tot('sales')) }, { label: t('Payments Received'), value: money(tot('received')) }, { label: t('Expenses'), value: money(tot('expenses')) }, { label: t('Net Cash Flow'), value: money(tot('net')) }],
+    totalsRow: { label: t('Total'), orders: rows.reduce((a, r) => a + r.orders, 0), sales: tot('sales'), received: tot('received'), expenses: tot('expenses'), net: tot('net') },
+    chart: { type: 'bar', labels: rows.map((r) => r.label), datasets: [{ label: t('Sales Revenue'), data: rows.map((r) => r.sales) }, { label: t('Payments Received'), data: rows.map((r) => r.received) }, { label: t('Expenses'), data: rows.map((r) => r.expenses) }] },
   };
 }
 
@@ -78,10 +82,10 @@ const builders = {
     const rows = [...by.values()].map((r) => ({ ...r, name: custName(r.id), code: db.getById('customers', r.id)?.code || '' })).sort((a, b) => b.value - a.value);
     const tot = (k) => round2(rows.reduce((a, r) => a + r[k], 0));
     return {
-      columns: [{ label: 'Customer ID', value: (r) => r.code }, { label: 'Customer', value: (r) => r.name }, { label: 'Orders', value: (r) => r.orders, align: 'right' }, M('Order Value', (r) => r.value), M('Paid', (r) => r.paid), M('Outstanding', (r) => r.balance), { label: 'Last Order', value: (r) => fmtDate(r.last) }],
+      columns: [{ label: t('Customer ID'), value: (r) => r.code }, { label: t('Customer'), value: (r) => r.name }, { label: t('Orders'), value: (r) => r.orders, align: 'right' }, M('Order Value', (r) => r.value), M('Paid', (r) => r.paid), M('Outstanding', (r) => r.balance), { label: t('Last Order'), value: (r) => fmtDate(r.last) }],
       rows,
-      summary: [{ label: 'Customers', value: String(rows.length) }, { label: 'Order Value', value: money(tot('value')) }, { label: 'Paid', value: money(tot('paid')) }, { label: 'Outstanding', value: money(tot('balance')) }],
-      chart: { type: 'bar', indexAxis: 'y', labels: rows.slice(0, 10).map((r) => r.name), datasets: [{ label: 'Order Value', data: rows.slice(0, 10).map((r) => r.value) }] },
+      summary: [{ label: t('Customers'), value: String(rows.length) }, { label: t('Order Value'), value: money(tot('value')) }, { label: t('Paid'), value: money(tot('paid')) }, { label: t('Outstanding'), value: money(tot('balance')) }],
+      chart: { type: 'bar', indexAxis: 'y', labels: rows.slice(0, 10).map((r) => r.name), datasets: [{ label: t('Order Value'), data: rows.slice(0, 10).map((r) => r.value) }] },
     };
   },
 
@@ -90,10 +94,10 @@ const builders = {
     const live = rows.filter((o) => o.status !== 'cancelled');
     const byStatus = ORDER_STATUSES.map((s) => rows.filter((o) => o.status === s.key).length);
     return {
-      columns: [{ label: 'Order No.', value: (o) => o.number }, { label: 'Order Date', value: (o) => fmtDate(o.orderDate) }, { label: 'Due Date', value: (o) => fmtDate(o.dueDate) }, { label: 'Customer', value: (o) => custName(o.customerId) }, { label: 'Items', value: orderSummaryText }, { label: 'Status', value: (o) => statusLabel(o.status) }, M('Total', (o) => o.total), M('Paid', (o) => orderFinance(o).paid), M('Balance', (o) => orderFinance(o).balance)],
+      columns: [{ label: t('Order No.'), value: (o) => o.number }, { label: t('Order Date'), value: (o) => fmtDate(o.orderDate) }, { label: t('Due Date'), value: (o) => fmtDate(o.dueDate) }, { label: t('Customer'), value: (o) => custName(o.customerId) }, { label: t('Items'), value: orderSummaryText }, { label: t('Status'), value: (o) => statusLabel(o.status) }, M('Total', (o) => o.total), M('Paid', (o) => orderFinance(o).paid), M('Balance', (o) => orderFinance(o).balance)],
       rows,
-      summary: [{ label: 'Orders', value: String(rows.length) }, { label: 'Order Value', value: money(live.reduce((a, o) => a + o.total, 0)) }, { label: 'Cancelled', value: String(rows.length - live.length) }, { label: 'Overdue', value: String(rows.filter((o) => isOverdue(o)).length) }],
-      chart: { type: 'doughnut', labels: ORDER_STATUSES.map((s) => s.label), datasets: [{ label: 'Orders', data: byStatus }] },
+      summary: [{ label: t('Orders'), value: String(rows.length) }, { label: t('Order Value'), value: money(live.reduce((a, o) => a + o.total, 0)) }, { label: t('Cancelled'), value: String(rows.length - live.length) }, { label: t('Overdue'), value: String(rows.filter((o) => isOverdue(o)).length) }],
+      chart: { type: 'doughnut', labels: ORDER_STATUSES.map((s) => statusLabel(s.key)), datasets: [{ label: t('Orders'), data: byStatus }] },
     };
   },
 
@@ -101,10 +105,10 @@ const builders = {
     const rows = filteredOrders(f).filter((o) => !['collected', 'cancelled'].includes(o.status) || f.orderStatus).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
     const statuses = ORDER_STATUSES.filter((s) => !['collected', 'cancelled'].includes(s.key));
     return {
-      columns: [{ label: 'Order No.', value: (o) => o.number }, { label: 'Customer', value: (o) => custName(o.customerId) }, { label: 'Items', value: orderSummaryText }, { label: 'Status', value: (o) => statusLabel(o.status) }, { label: 'Due Date', value: (o) => fmtDate(o.dueDate) }, { label: 'Due', value: (o) => dueInfo(o).label }],
+      columns: [{ label: t('Order No.'), value: (o) => o.number }, { label: t('Customer'), value: (o) => custName(o.customerId) }, { label: t('Items'), value: orderSummaryText }, { label: t('Status'), value: (o) => statusLabel(o.status) }, { label: t('Due Date'), value: (o) => fmtDate(o.dueDate) }, { label: tCtx('Due', 'Due (urgency)'), value: (o) => dueInfo(o).label }],
       rows,
-      summary: [{ label: 'Open Orders', value: String(rows.length) }, { label: 'Overdue', value: String(rows.filter((o) => isOverdue(o)).length) }, { label: 'Ready for Collection', value: String(rows.filter((o) => o.status === 'ready').length) }, { label: 'Due in 7 days', value: String(rows.filter((o) => { const d = dueInfo(o).days; return d !== null && d >= 0 && d <= 7 && o.status !== 'ready'; }).length) }],
-      chart: { type: 'bar', labels: statuses.map((s) => s.label), datasets: [{ label: 'Orders', data: statuses.map((s) => rows.filter((o) => o.status === s.key).length) }] },
+      summary: [{ label: t('Open Orders'), value: String(rows.length) }, { label: t('Overdue'), value: String(rows.filter((o) => isOverdue(o)).length) }, { label: t('Ready for Collection'), value: String(rows.filter((o) => o.status === 'ready').length) }, { label: t('Due in 7 days'), value: String(rows.filter((o) => { const d = dueInfo(o).days; return d !== null && d >= 0 && d <= 7 && o.status !== 'ready'; }).length) }],
+      chart: { type: 'bar', labels: statuses.map((s) => statusLabel(s.key)), datasets: [{ label: t('Orders'), data: statuses.map((s) => rows.filter((o) => o.status === s.key).length) }] },
     };
   },
 
@@ -113,10 +117,10 @@ const builders = {
     const total = round2(rows.reduce((a, p) => a + p.amount, 0));
     const byMethod = PAYMENT_METHODS.map((m) => round2(rows.filter((p) => p.method === m.key).reduce((a, p) => a + p.amount, 0)));
     return {
-      columns: [{ label: 'Receipt No.', value: (p) => p.number }, { label: 'Date', value: (p) => fmtDate(p.date) }, { label: 'Customer', value: (p) => custName(p.customerId) }, { label: 'Invoice', value: (p) => db.getById('invoices', p.invoiceId)?.number || '' }, { label: 'Method', value: (p) => methodLabel(p.method) }, { label: 'Type', value: (p) => PAYMENT_TYPES[p.type] || '' }, M('Amount', (p) => p.amount)],
+      columns: [{ label: t('Receipt No.'), value: (p) => p.number }, { label: t('Date'), value: (p) => fmtDate(p.date) }, { label: t('Customer'), value: (p) => custName(p.customerId) }, { label: t('Invoice'), value: (p) => db.getById('invoices', p.invoiceId)?.number || '' }, { label: t('Method'), value: (p) => methodLabel(p.method) }, { label: t('Type'), value: (p) => (PAYMENT_TYPES[p.type] ? t(PAYMENT_TYPES[p.type]) : '') }, M('Amount', (p) => p.amount)],
       rows,
-      summary: [{ label: 'Payments', value: String(rows.length) }, { label: 'Total Received', value: money(total) }, ...PAYMENT_METHODS.map((m, i) => ({ label: m.label, value: money(byMethod[i]) })).filter((x, i) => byMethod[i] > 0).slice(0, 2)],
-      chart: { type: 'doughnut', labels: PAYMENT_METHODS.map((m) => m.label), datasets: [{ label: 'Received', data: byMethod }] },
+      summary: [{ label: t('Payments'), value: String(rows.length) }, { label: t('Total Received'), value: money(total) }, ...PAYMENT_METHODS.map((m, i) => ({ label: methodLabel(m.key), value: money(byMethod[i]) })).filter((x, i) => byMethod[i] > 0).slice(0, 2)],
+      chart: { type: 'doughnut', labels: PAYMENT_METHODS.map((m) => methodLabel(m.key)), datasets: [{ label: t('Received'), data: byMethod }] },
     };
   },
 
@@ -128,7 +132,7 @@ const builders = {
       if (fin.balance <= 0) continue;
       if (!inRange(inv.date, f.from, f.to)) continue;
       if (f.customerId && inv.customerId !== f.customerId) continue;
-      rows.push({ ref: inv.number, kind: 'Invoice', date: inv.date, due: inv.dueDate, customer: inv.customerSnapshot?.name || custName(inv.customerId), total: inv.total, paid: fin.paid, balance: fin.balance, status: INVOICE_STATUS[fin.status].label });
+      rows.push({ ref: inv.number, kind: t('Invoice'), date: inv.date, due: inv.dueDate, customer: inv.customerSnapshot?.name || custName(inv.customerId), total: inv.total, paid: fin.paid, balance: fin.balance, status: t(INVOICE_STATUS[fin.status].label) });
     }
     for (const o of db.getAll('orders')) {
       if (o.status === 'cancelled') continue;
@@ -136,17 +140,17 @@ const builders = {
       if (fin.invoiced || fin.balance <= 0) continue;
       if (!inRange(o.orderDate, f.from, f.to)) continue;
       if (f.customerId && o.customerId !== f.customerId) continue;
-      rows.push({ ref: o.number, kind: 'Order (not invoiced)', date: o.orderDate, due: o.dueDate, customer: custName(o.customerId), total: fin.billed, paid: fin.paid, balance: fin.balance, status: 'Not invoiced' });
+      rows.push({ ref: o.number, kind: t('Order (not invoiced)'), date: o.orderDate, due: o.dueDate, customer: custName(o.customerId), total: fin.billed, paid: fin.paid, balance: fin.balance, status: t('Not invoiced') });
     }
     rows.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
-    const t = today();
-    const overdue = rows.filter((r) => r.due && r.due < t);
+    const ref = today();
+    const overdue = rows.filter((r) => r.due && r.due < ref);
     const total = round2(rows.reduce((a, r) => a + r.balance, 0));
     return {
-      columns: [{ label: 'Reference', value: (r) => r.ref }, { label: 'Type', value: (r) => r.kind }, { label: 'Date', value: (r) => fmtDate(r.date) }, { label: 'Due Date', value: (r) => fmtDate(r.due) }, { label: 'Customer', value: (r) => r.customer }, M('Total', (r) => r.total), M('Paid', (r) => r.paid), M('Outstanding', (r) => r.balance), { label: 'Status', value: (r) => r.status }],
+      columns: [{ label: t('Reference'), value: (r) => r.ref }, { label: t('Type'), value: (r) => r.kind }, { label: t('Date'), value: (r) => fmtDate(r.date) }, { label: tCtx('Due Date', 'Due Date (payment)'), value: (r) => fmtDate(r.due) }, { label: t('Customer'), value: (r) => r.customer }, M('Total', (r) => r.total), M('Paid', (r) => r.paid), M('Outstanding', (r) => r.balance), { label: t('Status'), value: (r) => r.status }],
       rows,
-      summary: [{ label: 'Open Items', value: String(rows.length) }, { label: 'Total Outstanding', value: money(total) }, { label: 'Overdue Items', value: String(overdue.length) }, { label: 'Overdue Amount', value: money(overdue.reduce((a, r) => a + r.balance, 0)) }],
-      chart: { type: 'bar', indexAxis: 'y', labels: rows.slice(0, 10).map((r) => `${r.ref} · ${r.customer}`), datasets: [{ label: 'Outstanding', data: rows.slice(0, 10).map((r) => r.balance) }] },
+      summary: [{ label: t('Open Items'), value: String(rows.length) }, { label: t('Total Outstanding'), value: money(total) }, { label: t('Overdue Items'), value: String(overdue.length) }, { label: t('Overdue Amount'), value: money(overdue.reduce((a, r) => a + r.balance, 0)) }],
+      chart: { type: 'bar', indexAxis: 'y', labels: rows.slice(0, 10).map((r) => `${r.ref} · ${r.customer}`), datasets: [{ label: t('Outstanding'), data: rows.slice(0, 10).map((r) => r.balance) }] },
     };
   },
 
@@ -156,10 +160,10 @@ const builders = {
     const byCat = EXPENSE_CATEGORIES.map((c) => round2(rows.filter((e) => e.category === c).reduce((a, e) => a + e.amount, 0)));
     const s = finSummary(f.from, f.to);
     return {
-      columns: [{ label: 'Date', value: (e) => fmtDate(e.date) }, { label: 'Category', value: (e) => e.category }, { label: 'Description', value: (e) => e.description }, { label: 'Method', value: (e) => methodLabel(e.method) }, M('Amount', (e) => e.amount)],
+      columns: [{ label: t('Date'), value: (e) => fmtDate(e.date) }, { label: t('Category'), value: (e) => categoryLabel(e.category) }, { label: t('Description'), value: (e) => e.description }, { label: t('Method'), value: (e) => methodLabel(e.method) }, M('Amount', (e) => e.amount)],
       rows,
-      summary: [{ label: 'Expenses', value: money(total) }, { label: 'Payments Received', value: money(s.paymentsReceived) }, { label: 'Net Cash Flow', value: money(s.netCashFlow) }, { label: 'Entries', value: String(rows.length) }],
-      chart: { type: 'doughnut', labels: EXPENSE_CATEGORIES, datasets: [{ label: 'Expenses', data: byCat }] },
+      summary: [{ label: t('Expenses'), value: money(total) }, { label: t('Payments Received'), value: money(s.paymentsReceived) }, { label: t('Net Cash Flow'), value: money(s.netCashFlow) }, { label: t('Entries'), value: String(rows.length) }],
+      chart: { type: 'doughnut', labels: EXPENSE_CATEGORIES.map(categoryLabel), datasets: [{ label: t('Expenses'), data: byCat }] },
     };
   },
 
@@ -170,7 +174,7 @@ const builders = {
       for (const it of o.items) {
         if (f.clothingTypeId && it.clothingTypeId !== f.clothingTypeId) continue;
         const k = it.clothingTypeId || it.name;
-        if (!by.has(k)) by.set(k, { name: db.getById('clothingTypes', it.clothingTypeId)?.name || it.name, category: it.category || '', qty: 0, revenue: 0, orders: new Set() });
+        if (!by.has(k)) by.set(k, { name: td(db.getById('clothingTypes', it.clothingTypeId)?.name || it.name), category: td(it.category || ''), qty: 0, revenue: 0, orders: new Set() });
         const r = by.get(k);
         r.qty += Number(it.quantity);
         r.revenue = round2(r.revenue + itemTotal(it));
@@ -179,16 +183,18 @@ const builders = {
     }
     const rows = [...by.values()].map((r) => ({ ...r, orders: r.orders.size, avg: r.qty ? round2(r.revenue / r.qty) : 0 })).sort((a, b) => b.revenue - a.revenue);
     return {
-      columns: [{ label: 'Clothing Type', value: (r) => r.name }, { label: 'Category', value: (r) => r.category }, { label: 'Orders', value: (r) => r.orders, align: 'right' }, { label: 'Quantity', value: (r) => r.qty, align: 'right' }, M('Avg. Price', (r) => r.avg), M('Item Revenue', (r) => r.revenue)],
+      columns: [{ label: t('Clothing Type'), value: (r) => r.name }, { label: t('Category'), value: (r) => r.category }, { label: t('Orders'), value: (r) => r.orders, align: 'right' }, { label: t('Quantity'), value: (r) => r.qty, align: 'right' }, M('Avg. Price', (r) => r.avg), M('Item Revenue', (r) => r.revenue)],
       rows,
-      summary: [{ label: 'Clothing Types', value: String(rows.length) }, { label: 'Pieces Sold', value: String(rows.reduce((a, r) => a + r.qty, 0)) }, { label: 'Item Revenue', value: money(rows.reduce((a, r) => a + r.revenue, 0)) }, { label: 'Top Item', value: rows[0]?.name || '—' }],
-      chart: { type: 'bar', labels: rows.slice(0, 10).map((r) => r.name), datasets: [{ label: 'Item Revenue', data: rows.slice(0, 10).map((r) => r.revenue) }] },
+      summary: [{ label: t('Clothing Types'), value: String(rows.length) }, { label: t('Pieces Sold'), value: String(rows.reduce((a, r) => a + r.qty, 0)) }, { label: t('Item Revenue'), value: money(rows.reduce((a, r) => a + r.revenue, 0)) }, { label: t('Top Item'), value: rows[0]?.name || '—' }],
+      chart: { type: 'bar', labels: rows.slice(0, 10).map((r) => r.name), datasets: [{ label: t('Item Revenue'), data: rows.slice(0, 10).map((r) => r.revenue) }] },
     };
   },
 };
 
 export function runReport(key, filters) {
-  return builders[key](filters);
+  const res = builders[key](filters);
+  const def = REPORTS.find((r) => r.key === key);
+  return { title: def ? t(def.label) : key, ...res };
 }
 
 /** Which filters apply to each report. */

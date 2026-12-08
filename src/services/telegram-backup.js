@@ -4,32 +4,35 @@
 import * as db from './storage.js';
 import { backupJSON, backupFilename } from './backup.js';
 import { nowISO } from '../utils/date.js';
+import { t } from '../i18n/i18n.js';
 
 const COMPRESS_OVER = 4 * 1024 * 1024; // gzip backups larger than ~4 MB
 
 function cfg(override = {}) {
-  const t = { ...db.getSettings().telegram, ...override };
-  const endpoint = String(t.endpoint || '').trim().replace(/\/+$/, '');
-  if (!endpoint) throw new Error('Enter your Cloudflare Worker endpoint URL first.');
-  if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(endpoint)) throw new Error('The endpoint must use https://');
-  if (!t.apiKey) throw new Error('Enter the backup API key first.');
-  return { endpoint, apiKey: t.apiKey };
+  const tg = { ...db.getSettings().telegram, ...override };
+  const endpoint = String(tg.endpoint || '').trim().replace(/\/+$/, '');
+  if (!endpoint) throw new Error(t('Enter your Cloudflare Worker endpoint URL first.'));
+  if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(endpoint)) throw new Error(t('The endpoint must use https://'));
+  if (!tg.apiKey) throw new Error(t('Enter the backup API key first.'));
+  return { endpoint, apiKey: tg.apiKey };
 }
 
 async function call(url, opts, timeoutMs = 30000) {
-  if (!navigator.onLine) throw new Error('You are offline. Telegram backup needs an internet connection.');
+  if (!navigator.onLine) throw new Error(t('You are offline. Telegram backup needs an internet connection.'));
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res;
   try {
     res = await fetch(url, { ...opts, signal: ctrl.signal, mode: 'cors', cache: 'no-store' });
   } catch (e) {
-    throw new Error(e.name === 'AbortError' ? 'The request timed out.' : 'Could not reach the backup endpoint. Check the URL and your connection.');
+    throw new Error(e.name === 'AbortError' ? t('The request timed out.') : t('Could not reach the backup endpoint. Check the URL and your connection.'));
   } finally { clearTimeout(timer); }
   let body = {};
   try { body = await res.json(); } catch { /* non-JSON */ }
   if (!res.ok || body.ok === false) {
-    const msg = body.error || ({ 401: 'The API key was rejected.', 413: 'The backup is too large for the endpoint.', 429: 'Too many requests. Please wait a minute and try again.' }[res.status]) || `Endpoint returned an error (${res.status}).`;
+    // The Worker's own error text is shown as received; only our fallback messages are translated.
+    const fallback = { 401: 'The API key was rejected.', 413: 'The backup is too large for the endpoint.', 429: 'Too many requests. Please wait a minute and try again.' }[res.status];
+    const msg = body.error || (fallback && t(fallback)) || t('Endpoint returned an error ({status}).', { status: res.status });
     throw new Error(msg);
   }
   return body;
@@ -68,8 +71,8 @@ export async function sendBackup() {
   db.updateMeta({ telegram: { lastAttemptAt: nowISO() } });
   try {
     const body = await call(`${endpoint}/backup`, { method: 'POST', headers: { 'X-API-Key': apiKey }, body: form }, 90000);
-    const t = nowISO();
-    db.updateMeta({ lastBackupAt: t, lastBackupMethod: 'telegram', telegram: { lastSuccessAt: t, lastResult: 'success', lastSize: file.size, lastError: '', connected: true } });
+    const at = nowISO();
+    db.updateMeta({ lastBackupAt: at, lastBackupMethod: 'telegram', telegram: { lastSuccessAt: at, lastResult: 'success', lastSize: file.size, lastError: '', connected: true } });
     return { ...body, size: file.size, filename };
   } catch (e) {
     db.updateMeta({ telegram: { lastResult: 'failed', lastError: e.message } });

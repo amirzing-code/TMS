@@ -8,7 +8,7 @@
  */
 
 // @generated-start
-const CACHE_VERSION = 'tms-5755214a31';
+const CACHE_VERSION = 'tms-1010a187b7';
 const PRECACHE = [
   "./",
   "./index.html",
@@ -26,6 +26,14 @@ const PRECACHE = [
   "./src/components/search.js",
   "./src/components/telegram-panel.js",
   "./src/components/ui.js",
+  "./src/i18n/i18n.js",
+  "./src/i18n/ms/common.js",
+  "./src/i18n/ms/customers.js",
+  "./src/i18n/ms/index.js",
+  "./src/i18n/ms/orders.js",
+  "./src/i18n/ms/services.js",
+  "./src/i18n/ms/shell.js",
+  "./src/i18n/ms/system.js",
   "./src/pages/backup.js",
   "./src/pages/catalog.js",
   "./src/pages/customer-profile.js",

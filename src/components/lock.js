@@ -3,6 +3,7 @@ import { verifyPin, pinEnabled } from '../services/pin.js';
 import * as db from '../services/storage.js';
 import { icon } from '../utils/icons.js';
 import { esc } from '../utils/format.js';
+import { t, td } from '../i18n/i18n.js';
 
 let locked = false;
 let failures = 0;
@@ -19,16 +20,16 @@ export function lock() {
   root.innerHTML = `<div class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
     <form class="lock-card" id="lock-form" autocomplete="off">
       <div class="lock-icon">${icon('lock', 28)}</div>
-      <h1 id="lock-title">${esc(db.getSettings().business.name || 'Tailor MS')}</h1>
-      <p class="muted">Enter your PIN to unlock</p>
-      <input id="lock-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="PIN" autofocus>
+      <h1 id="lock-title">${esc(td(db.getSettings().business.name) || 'Tailor MS')}</h1>
+      <p class="muted">${t('Enter your PIN to unlock')}</p>
+      <input id="lock-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="${t('PIN')}" autofocus>
       <p class="lock-err" id="lock-err" role="alert"></p>
-      <button class="btn btn-primary btn-block" type="submit">Unlock</button>
-      <button class="btn btn-ghost btn-sm" type="button" id="lock-forgot">Forgot PIN?</button>
+      <button class="btn btn-primary btn-block" type="submit">${t('Unlock')}</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="lock-forgot">${t('Forgot PIN?')}</button>
       <div class="lock-forgot" id="lock-forgot-panel" hidden>
-        <p class="muted sm">A forgotten PIN cannot be recovered. The only option is to <strong>erase all data on this device</strong> and then restore your latest backup file (Backup &amp; Restore → Restore). Type <strong>ERASE</strong> to continue.</p>
-        <input id="lock-erase" autocomplete="off" aria-label="Type ERASE to confirm" placeholder="ERASE">
-        <button class="btn btn-danger btn-block" type="button" id="lock-erase-btn">Erase This Device</button>
+        <p class="muted sm">${t('A forgotten PIN cannot be recovered. The only option is to <strong>erase all data on this device</strong> and then restore your latest backup file (Backup &amp; Restore → Restore). Type <strong>ERASE</strong> to continue.')}</p>
+        <input id="lock-erase" autocomplete="off" aria-label="${t('Type ERASE to confirm')}" placeholder="ERASE">
+        <button class="btn btn-danger btn-block" type="button" id="lock-erase-btn">${t('Erase This Device')}</button>
       </div>
     </form></div>`;
   const input = root.querySelector('#lock-pin');
@@ -40,7 +41,7 @@ export function lock() {
     if (!p.hidden) root.querySelector('#lock-erase').focus();
   });
   root.querySelector('#lock-erase-btn').addEventListener('click', async () => {
-    if (root.querySelector('#lock-erase').value.trim() !== 'ERASE') { err.textContent = 'Type ERASE to confirm.'; return; }
+    if (root.querySelector('#lock-erase').value.trim() !== 'ERASE') { err.textContent = t('Type ERASE to confirm.'); return; }
     // Local snapshots are deleted too, otherwise they would bypass the PIN.
     try {
       const { listSnapshots, deleteSnapshot } = await import('../services/idb.js');
@@ -52,12 +53,12 @@ export function lock() {
   });
   root.querySelector('#lock-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (Date.now() < blockedUntil) { err.textContent = `Too many attempts. Try again in ${Math.ceil((blockedUntil - Date.now()) / 1000)}s.`; return; }
+    if (Date.now() < blockedUntil) { err.textContent = t('Too many attempts. Try again in {n}s.', { n: Math.ceil((blockedUntil - Date.now()) / 1000) }); return; }
     if (await verifyPin(input.value)) { failures = 0; unlock(); return; }
     failures++;
     input.value = '';
-    if (failures >= 5) { blockedUntil = Date.now() + 30000; failures = 0; err.textContent = 'Too many attempts. Please wait 30 seconds.'; }
-    else err.textContent = 'Incorrect PIN.';
+    if (failures >= 5) { blockedUntil = Date.now() + 30000; failures = 0; err.textContent = t('Too many attempts. Please wait 30 seconds.'); }
+    else err.textContent = t('Incorrect PIN.');
     root.querySelector('.lock-card').classList.remove('shake');
     void root.offsetWidth;
     root.querySelector('.lock-card').classList.add('shake');

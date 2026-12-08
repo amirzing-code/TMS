@@ -1,6 +1,7 @@
 // Lazy Chart.js wrapper with theme-aware colours.
 import { loadScript } from '../utils/dom.js';
 import { money } from '../utils/format.js';
+import { t } from '../i18n/i18n.js';
 
 const live = new Set();
 export const PALETTE = ['#4F46E5', '#16A34A', '#F59E0B', '#DC2626', '#0EA5E9', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B', '#84CC16'];
@@ -18,7 +19,7 @@ export async function renderChart(canvas, spec) {
   try {
     await loadScript('vendor/chart.umd.min.js');
   } catch {
-    canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Chart unavailable offline until the app has been loaded online once.' }));
+    canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'muted', textContent: t('Chart unavailable offline until the app has been loaded online once.') }));
     return null;
   }
   if (!canvas.isConnected) return null;

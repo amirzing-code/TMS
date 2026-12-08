@@ -9,6 +9,7 @@ import { nowISO, yearOf, today } from '../utils/date.js';
 import { assertValid } from '../utils/validation.js';
 import { setFormatPrefs } from '../utils/format.js';
 import { defaultSettings, defaultTemplates, defaultClothingTypes } from './seed.js';
+import { t } from '../i18n/i18n.js';
 
 export const DB_KEY = 'tms.db.v1';
 const UI_KEY = 'tms.ui.v1';
@@ -19,7 +20,7 @@ export const ARCHIVABLE = ['customers', 'clothingTypes', 'measurementTemplates']
 
 export class StorageFullError extends Error {
   constructor() {
-    super('Browser storage is full. Your data was not changed. Please download a backup and remove old records or images (such as a large logo).');
+    super(t('Browser storage is full. Your data was not changed. Please download a backup and remove old records or images (such as a large logo).'));
     this.name = 'StorageFullError';
   }
 }
@@ -112,7 +113,7 @@ function commit() {
     applyPrefs();
     notify();
     if (err && (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014)) throw new StorageFullError();
-    throw new Error('Could not save data to browser storage. Your last change was not saved.');
+    throw new Error(t('Could not save data to browser storage. Your last change was not saved.'));
   }
   version++;
   indexCache.clear();
@@ -177,10 +178,10 @@ const readApi = { getAll, getById };
 // ---------- Write API ----------
 
 export function create(collection, data) {
-  const t = nowISO();
-  const rec = { ...structuredClone(data), id: data.id || uuid(), createdAt: data.createdAt || t, updatedAt: t };
+  const ts = nowISO();
+  const rec = { ...structuredClone(data), id: data.id || uuid(), createdAt: data.createdAt || ts, updatedAt: ts };
   assertValid(collection, rec, readApi);
-  if (getById(collection, rec.id)) throw new Error('A record with this ID already exists.');
+  if (getById(collection, rec.id)) throw new Error(t('A record with this ID already exists.'));
   state[collection].push(rec);
   indexCache.delete(collection);
   commit();
@@ -190,7 +191,7 @@ export function create(collection, data) {
 export function update(collection, id, patch) {
   const list = state[collection];
   const i = list.findIndex((r) => r.id === id);
-  if (i < 0) throw new Error('Record not found. It may have been deleted.');
+  if (i < 0) throw new Error(t('Record not found. It may have been deleted.'));
   const rec = { ...list[i], ...structuredClone(patch), id, createdAt: list[i].createdAt, updatedAt: nowISO() };
   assertValid(collection, rec, readApi);
   list[i] = rec;
@@ -210,12 +211,12 @@ export function remove(collection, id) {
 }
 
 export function archive(collection, id) {
-  if (!ARCHIVABLE.includes(collection)) throw new Error('This record type cannot be archived.');
+  if (!ARCHIVABLE.includes(collection)) throw new Error(t('This record type cannot be archived.'));
   return update(collection, id, { status: 'archived', archivedAt: nowISO() });
 }
 
 export function restore(collection, id) {
-  if (!ARCHIVABLE.includes(collection)) throw new Error('This record type cannot be restored.');
+  if (!ARCHIVABLE.includes(collection)) throw new Error(t('This record type cannot be restored.'));
   return update(collection, id, { status: 'active', archivedAt: null });
 }
 

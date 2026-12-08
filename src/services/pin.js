@@ -1,6 +1,7 @@
 // Optional PIN lock. IMPORTANT: this is a convenience privacy screen only. Anyone with access to
 // the browser's developer tools or storage can read the (unencrypted) data directly.
 import * as db from './storage.js';
+import { t } from '../i18n/i18n.js';
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -19,7 +20,7 @@ export function pinEnabled() {
 }
 
 export async function setPin(pin, autoLockMinutes = 0) {
-  if (!/^\d{4,8}$/.test(pin)) throw new Error('PIN must be 4 to 8 digits.');
+  if (!/^\d{4,8}$/.test(pin)) throw new Error(t('PIN must be 4 to 8 digits.'));
   const salt = randomSalt();
   const hash = await sha256(`${salt}:${pin}`);
   db.updateSettings({ security: { pinEnabled: true, pinHash: hash, pinSalt: salt, autoLockMinutes: Number(autoLockMinutes) || 0 } });

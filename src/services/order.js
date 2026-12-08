@@ -4,6 +4,7 @@ import { uuid } from '../utils/id-generator.js';
 import { today, nowISO, daysBetween, addDays } from '../utils/date.js';
 import { round2 } from '../utils/format.js';
 import { statusLabel } from './seed.js';
+import { t, td } from '../i18n/i18n.js';
 import { createInvoiceFromOrder } from './invoice.js';
 import { recordPayment } from './payment.js';
 
@@ -76,13 +77,13 @@ export function createOrder(data, { issueInvoice = false, deposit = null } = {})
 /** Update an order's details. Status is changed separately through setStatus(). */
 export function updateOrder(id, data) {
   const cur = db.getById('orders', id);
-  if (!cur) throw new Error('Order not found.');
+  if (!cur) throw new Error(t('Order not found.'));
   return db.update('orders', id, { ...build(data, cur), number: cur.number });
 }
 
 export function setStatus(id, status, notes = '') {
   const o = db.getById('orders', id);
-  if (!o) throw new Error('Order not found.');
+  if (!o) throw new Error(t('Order not found.'));
   if (o.status === status && !notes) return o;
   const patch = {
     status,
@@ -117,7 +118,7 @@ export function orderDeleteBlockers(id) {
 
 /** Delete an order. Not allowed when payments exist (cancel instead); its unpaid invoices are deleted too. */
 export function deleteOrder(id) {
-  if (paymentsForOrder(id).length) throw new Error('This order has payments recorded. Cancel the order instead, or delete its payments first.');
+  if (paymentsForOrder(id).length) throw new Error(t('This order has payments recorded. Cancel the order instead, or delete its payments first.'));
   return db.transaction(() => {
     for (const inv of invoicesForOrder(id)) db.remove('invoices', inv.id);
     db.remove('orders', id);
@@ -126,7 +127,7 @@ export function deleteOrder(id) {
 
 export function duplicateOrder(id) {
   const o = db.getById('orders', id);
-  if (!o) throw new Error('Order not found.');
+  if (!o) throw new Error(t('Order not found.'));
   const days = o.dueDate ? Math.max(0, daysBetween(o.orderDate, o.dueDate)) : 14;
   return createOrder({
     ...o,
@@ -168,19 +169,19 @@ export function isOverdue(o, ref = today()) {
 
 /** Human description of due date urgency. */
 export function dueInfo(o, ref = today()) {
-  if (!o.dueDate) return { label: 'No due date', tone: 'muted', days: null };
+  if (!o.dueDate) return { label: t('No due date'), tone: 'muted', days: null };
   if (o.status === 'collected' || o.status === 'cancelled') return { label: statusLabel(o.status), tone: 'muted', days: null };
   const d = daysBetween(ref, o.dueDate);
-  if (o.status === 'ready') return { label: 'Ready', tone: 'success', days: d };
-  if (d < 0) return { label: `Overdue ${-d}d`, tone: 'danger', days: d };
-  if (d === 0) return { label: 'Due today', tone: 'warning', days: d };
-  if (d === 1) return { label: 'Due tomorrow', tone: 'warning', days: d };
-  if (d <= 7) return { label: `Due in ${d} days`, tone: 'info', days: d };
-  return { label: `Due in ${d} days`, tone: 'muted', days: d };
+  if (o.status === 'ready') return { label: t('Ready'), tone: 'success', days: d };
+  if (d < 0) return { label: t('Overdue {n}d', { n: -d }), tone: 'danger', days: d };
+  if (d === 0) return { label: t('Due today'), tone: 'warning', days: d };
+  if (d === 1) return { label: t('Due tomorrow'), tone: 'warning', days: d };
+  if (d <= 7) return { label: t('Due in {n} days', { n: d }), tone: 'info', days: d };
+  return { label: t('Due in {n} days', { n: d }), tone: 'muted', days: d };
 }
 
 export function orderSummaryText(o) {
-  return o.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ');
+  return o.items.map((it) => `${td(it.name)}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(', ');
 }
 
 export function searchOrders(q) {

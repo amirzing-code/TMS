@@ -3,18 +3,19 @@ import { esc } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import * as db from '../services/storage.js';
 import { searchCustomers } from '../services/customer.js';
+import { t } from '../i18n/i18n.js';
 
 /**
  * HTML for a combobox. The selected value is stored in a hidden input named `name`.
  */
-export function comboHTML({ name, value = '', label = '', placeholder = 'Search…', required = false }) {
+export function comboHTML({ name, value = '', label = '', placeholder = t('Search…'), required = false }) {
   const id = 'cb-' + Math.random().toString(36).slice(2, 8);
   return `<div class="field combo" data-combo="${esc(name)}">
     ${label ? `<label class="label" for="${id}">${esc(label)}${required ? ' <span class="req">*</span>' : ''}</label>` : ''}
     <div class="combo-box">
       ${icon('search', 18, 'combo-ic')}
       <input id="${id}" type="text" class="combo-input" autocomplete="off" placeholder="${esc(placeholder)}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}-list">
-      <button type="button" class="combo-clear icon-btn sm" aria-label="Clear selection" hidden>${icon('x', 16)}</button>
+      <button type="button" class="combo-clear icon-btn sm" aria-label="${t('Clear selection')}" hidden>${icon('x', 16)}</button>
     </div>
     <input type="hidden" name="${esc(name)}" value="${esc(value)}">
     <ul class="combo-list" id="${id}-list" role="listbox" hidden></ul>
@@ -43,7 +44,7 @@ export function bindCombo(root, name, { source, labelFor, onSelect, footer }) {
     items = source(input.value === (labelFor(hidden.value) || null) ? '' : input.value).slice(0, 30);
     active = items.length ? 0 : -1;
     list.innerHTML = items.map((it, i) => `<li role="option" data-i="${i}" class="${i === active ? 'active' : ''}" aria-selected="${i === active}"><span class="combo-label">${esc(it.label)}</span>${it.sub ? `<span class="combo-sub">${esc(it.sub)}</span>` : ''}</li>`).join('')
-      || '<li class="combo-empty">No matches</li>';
+      || `<li class="combo-empty">${t('No matches')}</li>`;
     if (footer) list.insertAdjacentHTML('beforeend', `<li class="combo-footer">${footer}</li>`);
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');

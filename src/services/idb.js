@@ -1,12 +1,14 @@
 // Tiny IndexedDB wrapper used for safety snapshots taken before a restore.
 // (IndexedDB has far more room than LocalStorage, so a full copy fits even when LocalStorage is nearly full.)
+import { t } from '../i18n/i18n.js';
+
 const DB_NAME = 'tms-aux';
 const STORE = 'snapshots';
 const MAX_SNAPSHOTS = 5;
 
 function open() {
   return new Promise((resolve, reject) => {
-    if (!('indexedDB' in window)) return reject(new Error('IndexedDB is not available in this browser.'));
+    if (!('indexedDB' in window)) return reject(new Error(t('IndexedDB is not available in this browser.')));
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
     req.onsuccess = () => resolve(req.result);
@@ -16,11 +18,11 @@ function open() {
 
 function tx(mode, fn) {
   return open().then((dbh) => new Promise((resolve, reject) => {
-    const t = dbh.transaction(STORE, mode);
-    const store = t.objectStore(STORE);
+    const trx = dbh.transaction(STORE, mode);
+    const store = trx.objectStore(STORE);
     const out = fn(store);
-    t.oncomplete = () => { dbh.close(); resolve(out?.result ?? out); };
-    t.onerror = () => { dbh.close(); reject(t.error); };
+    trx.oncomplete = () => { dbh.close(); resolve(out?.result ?? out); };
+    trx.onerror = () => { dbh.close(); reject(trx.error); };
   }));
 }
 

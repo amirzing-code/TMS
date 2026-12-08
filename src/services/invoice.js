@@ -3,6 +3,7 @@ import { invoiceTotals, invoiceFinance, invoiceStatus, paymentsForInvoice, itemU
 import { uuid } from '../utils/id-generator.js';
 import { today, addDays } from '../utils/date.js';
 import { round2 } from '../utils/format.js';
+import { t } from '../i18n/i18n.js';
 
 export const INVOICE_STATUS = {
   draft: { label: 'Draft', tone: 'neutral' },
@@ -58,8 +59,8 @@ function build(data) {
 
 export function createInvoiceFromOrder(orderId, { state = 'issued', date = today() } = {}) {
   const order = db.getById('orders', orderId);
-  if (!order) throw new Error('Order not found.');
-  if (order.status === 'cancelled') throw new Error('Cannot invoice a cancelled order.');
+  if (!order) throw new Error(t('Order not found.'));
+  if (order.status === 'cancelled') throw new Error(t('Cannot invoice a cancelled order.'));
   const s = db.getSettings().invoice;
   return db.transaction(() => db.create('invoices', {
     ...build({
@@ -76,12 +77,12 @@ export function createInvoiceFromOrder(orderId, { state = 'issued', date = today
 
 export function updateInvoice(id, data) {
   const cur = db.getById('invoices', id);
-  if (!cur) throw new Error('Invoice not found.');
+  if (!cur) throw new Error(t('Invoice not found.'));
   const rec = build({ ...cur, ...data, customerSnapshot: cur.customerSnapshot });
-  if (rec.state === 'cancelled' && paymentsForInvoice(id).length) throw new Error('An invoice with payments cannot be cancelled. Delete or move its payments first.');
-  if (rec.state === 'draft' && paymentsForInvoice(id).length) throw new Error('An invoice with payments cannot be set back to draft.');
+  if (rec.state === 'cancelled' && paymentsForInvoice(id).length) throw new Error(t('An invoice with payments cannot be cancelled. Delete or move its payments first.'));
+  if (rec.state === 'draft' && paymentsForInvoice(id).length) throw new Error(t('An invoice with payments cannot be set back to draft.'));
   const paid = invoiceFinance(cur).paid;
-  if (rec.total < paid && !db.getSettings().invoice.allowOverpayment) throw new Error(`The new total (${rec.total.toFixed(2)}) is less than the amount already paid (${paid.toFixed(2)}).`);
+  if (rec.total < paid && !db.getSettings().invoice.allowOverpayment) throw new Error(t('The new total ({total}) is less than the amount already paid ({paid}).', { total: rec.total.toFixed(2), paid: paid.toFixed(2) }));
   return db.update('invoices', id, { ...rec, number: cur.number });
 }
 
@@ -89,7 +90,7 @@ export function updateInvoice(id, data) {
 export function refreshInvoiceFromOrder(id) {
   const inv = db.getById('invoices', id);
   const order = db.getById('orders', inv.orderId);
-  if (!order) throw new Error('The linked order no longer exists.');
+  if (!order) throw new Error(t('The linked order no longer exists.'));
   return updateInvoice(id, { items: linesFromOrder(order), discount: orderTotals(order).discountAmount });
 }
 
@@ -104,7 +105,7 @@ export function setInvoiceState(id, state) {
 }
 
 export function deleteInvoice(id) {
-  if (paymentsForInvoice(id).length) throw new Error('This invoice has payments. Delete its payments first, or keep the invoice.');
+  if (paymentsForInvoice(id).length) throw new Error(t('This invoice has payments. Delete its payments first, or keep the invoice.'));
   return db.remove('invoices', id);
 }
 

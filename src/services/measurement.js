@@ -1,6 +1,7 @@
 import * as db from './storage.js';
 import { slugKey } from '../utils/id-generator.js';
 import { today } from '../utils/date.js';
+import { t } from '../i18n/i18n.js';
 
 // ---------- Templates ----------
 
@@ -32,7 +33,7 @@ export function updateTemplate(id, { name, fields, notes = '' }) {
 
 export function deleteTemplate(id) {
   const used = db.getAll('clothingTypes').filter((c) => c.templateId === id);
-  if (used.length) throw new Error(`This template is used by ${used.length} clothing type(s). Archive it instead, or change those clothing types first.`);
+  if (used.length) throw new Error(t('This template is used by {n} clothing type(s). Archive it instead, or change those clothing types first.', { n: used.length }));
   return db.remove('measurementTemplates', id);
 }
 
@@ -74,7 +75,7 @@ export function updateMeasurement(id, data) {
 
 export function duplicateMeasurement(id) {
   const m = db.getById('measurements', id);
-  if (!m) throw new Error('Measurement not found.');
+  if (!m) throw new Error(t('Measurement not found.'));
   return db.create('measurements', { ...build(m), name: `${m.name} (copy)`, date: today() });
 }
 
@@ -84,7 +85,7 @@ export function measurementUsage(id) {
 
 export function deleteMeasurement(id) {
   const used = measurementUsage(id);
-  if (used.length) throw new Error(`This measurement is linked to order ${used.map((o) => o.number).join(', ')}. Remove it from the order first.`);
+  if (used.length) throw new Error(t('This measurement is linked to order {numbers}. Remove it from the order first.', { numbers: used.map((o) => o.number).join(', ') }));
   return db.remove('measurements', id);
 }
 

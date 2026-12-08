@@ -1,4 +1,5 @@
 // Shared UI primitives: toasts, modals/bottom-sheets, confirm dialogs, badges, empty states.
+import { t } from '../i18n/i18n.js';
 import { icon } from '../utils/icons.js';
 import { esc } from '../utils/format.js';
 import { ValidationError } from '../utils/validation.js';
@@ -12,7 +13,7 @@ export function toast(message, { type = 'success', duration = 3500, action = nul
   el.className = `toast toast-${type}`;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   const ic = { success: 'circle-check', error: 'circle-x', warning: 'triangle-alert', info: 'info' }[type] || 'info';
-  el.innerHTML = `${icon(ic, 18)}<span class="toast-msg">${esc(message)}</span>${action ? `<button class="toast-action" type="button">${esc(action.label)}</button>` : ''}<button class="toast-close" type="button" aria-label="Dismiss">${icon('x', 16)}</button>`;
+  el.innerHTML = `${icon(ic, 18)}<span class="toast-msg">${esc(message)}</span>${action ? `<button class="toast-action" type="button">${esc(action.label)}</button>` : ''}<button class="toast-close" type="button" aria-label="${t('Dismiss')}">${icon('x', 16)}</button>`;
   root.appendChild(el);
   requestAnimationFrame(() => el.classList.add('show'));
   const close = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); };
@@ -41,7 +42,7 @@ export function openModal({ title = '', body = '', footer = '', size = 'md', onM
       <div class="modal-handle" aria-hidden="true"></div>
       <header class="modal-header">
         <h2 id="${titleId}" class="modal-title">${title}</h2>
-        ${dismissable ? `<button type="button" class="icon-btn modal-x" aria-label="Close">${icon('x', 20)}</button>` : ''}
+        ${dismissable ? `<button type="button" class="icon-btn modal-x" aria-label="${t('Close')}">${icon('x', 20)}</button>` : ''}
       </header>
       <div class="modal-body">${body}</div>
       ${footer ? `<footer class="modal-footer">${footer}</footer>` : ''}
@@ -102,7 +103,7 @@ export function closeAllModals() {
 }
 
 /** Promise-based confirmation dialog. */
-export function confirmDialog({ title = 'Are you sure?', message = '', confirmText = 'Confirm', cancelText = 'Cancel', tone = 'primary', details = '' } = {}) {
+export function confirmDialog({ title = t('Are you sure?'), message = '', confirmText = t('Confirm'), cancelText = t('Cancel'), tone = 'primary', details = '' } = {}) {
   return new Promise((resolve) => {
     let result = false;
     openModal({
@@ -117,7 +118,7 @@ export function confirmDialog({ title = 'Are you sure?', message = '', confirmTe
 }
 
 /** Ask for a short text (e.g. status note). Resolves to string or null when cancelled. */
-export function promptDialog({ title, label, placeholder = '', confirmText = 'Save', multiline = true, value = '', required = false }) {
+export function promptDialog({ title, label, placeholder = '', confirmText = t('Save'), multiline = true, value = '', required = false }) {
   return new Promise((resolve) => {
     let result = null;
     openModal({
@@ -125,7 +126,7 @@ export function promptDialog({ title, label, placeholder = '', confirmText = 'Sa
       body: `<form class="form" id="pd-form"><label class="field"><span class="label">${esc(label)}</span>
         ${multiline ? `<textarea name="v" rows="3" placeholder="${esc(placeholder)}" ${required ? 'required' : ''}>${esc(value)}</textarea>` : `<input name="v" placeholder="${esc(placeholder)}" value="${esc(value)}" ${required ? 'required' : ''}>`}
         </label></form>`,
-      footer: `<button type="button" class="btn btn-ghost" data-close>Cancel</button><button type="submit" form="pd-form" class="btn btn-primary">${esc(confirmText)}</button>`,
+      footer: `<button type="button" class="btn btn-ghost" data-close>${t('Cancel')}</button><button type="submit" form="pd-form" class="btn btn-primary">${esc(confirmText)}</button>`,
       onMount(el, close) {
         el.querySelector('form').onsubmit = (e) => { e.preventDefault(); result = el.querySelector('[name=v]').value.trim(); close(); };
       },
@@ -155,20 +156,20 @@ export function actionSheet(title, actions) {
 export function handleError(err, form = null) {
   if (err instanceof ValidationError) {
     if (form) showFormErrors(form, err.errors);
-    toast(err.errors[0]?.message || 'Please check the form.', { type: 'error' });
+    toast(err.errors[0]?.message || t('Please check the form.'), { type: 'error' });
     return true;
   }
   if (err instanceof StorageFullError) {
     openModal({
-      title: 'Storage is full', size: 'sm',
-      body: `<div class="callout callout-danger">${icon('triangle-alert', 20)}<div><p>${esc(err.message)}</p><p class="muted">Nothing was deleted. Your existing records are safe.</p></div></div>`,
-      footer: `<button class="btn btn-ghost" data-close>Close</button><a class="btn btn-primary" href="#/backup" data-close>Go to Backup</a>`,
+      title: t('Storage is full'), size: 'sm',
+      body: `<div class="callout callout-danger">${icon('triangle-alert', 20)}<div><p>${esc(err.message)}</p><p class="muted">${t('Nothing was deleted. Your existing records are safe.')}</p></div></div>`,
+      footer: `<button class="btn btn-ghost" data-close>${t('Close')}</button><a class="btn btn-primary" href="#/backup" data-close>${t('Go to Backup')}</a>`,
     });
     return false;
   }
   // Only unexpected programming errors are logged; business-rule messages are just shown.
   if (!(err instanceof Error) || ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(err.name)) console.error(err);
-  toast(err?.message || 'Something went wrong.', { type: 'error' });
+  toast(err?.message || t('Something went wrong.'), { type: 'error' });
   return false;
 }
 
@@ -224,7 +225,7 @@ export function skeleton(rows = 4) {
 export function pageHeader({ title, subtitle = '', actions = '', back = '' }) {
   return `<div class="page-header">
     <div class="page-heading">
-      ${back ? `<a href="${back}" class="icon-btn back-btn" aria-label="Back">${icon('arrow-left', 20)}</a>` : ''}
+      ${back ? `<a href="${back}" class="icon-btn back-btn" aria-label="${t('Back')}">${icon('arrow-left', 20)}</a>` : ''}
       <div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
     </div>
     ${actions ? `<div class="page-actions">${actions}</div>` : ''}
@@ -255,5 +256,5 @@ export function paginate(list, shown) {
 }
 
 export function moreButton(more) {
-  return more > 0 ? `<div class="load-more"><button type="button" class="btn btn-ghost" data-action="more">Show more (${more} remaining)</button></div>` : '';
+  return more > 0 ? `<div class="load-more"><button type="button" class="btn btn-ghost" data-action="more">${t('Show more ({n} remaining)', { n: more })}</button></div>` : '';
 }

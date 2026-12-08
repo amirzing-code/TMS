@@ -1,4 +1,5 @@
 import * as db from './storage.js';
+import { t } from '../i18n/i18n.js';
 
 const clean = (d) => ({
   name: (d.name || '').trim(),
@@ -26,7 +27,7 @@ export function clothingUsage(id) {
 
 export function deleteClothingType(id) {
   const n = clothingUsage(id);
-  if (n) throw new Error(`This clothing type is used in ${n} order(s). Archive it instead to hide it from new orders.`);
+  if (n) throw new Error(t('This clothing type is used in {n} order(s). Archive it instead to hide it from new orders.', { n }));
   return db.remove('clothingTypes', id);
 }
 
