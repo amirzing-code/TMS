@@ -1,0 +1,26 @@
+name = "tms-backup"
+main = "src/worker.js"
+compatibility_date = "2024-11-01"
+
+# Secrets are NOT stored here. Set them with:
+#   wrangler secret put TELEGRAM_BOT_TOKEN
+#   wrangler secret put TELEGRAM_CHAT_ID
+#   wrangler secret put BACKUP_API_KEY
+
+[vars]
+# Comma-separated list of web origins allowed to call this Worker from a browser.
+# Use your GitHub Pages / custom domain origin (scheme + host, no trailing slash).
+ALLOWED_ORIGIN = "https://tms.nexamir.com"
+# Maximum backup upload size in bytes (20 MB). Telegram bots can send up to 50 MB.
+MAX_BACKUP_BYTES = "20971520"
+
+# Optional but recommended: Cloudflare Rate Limiting binding (10 requests / 60 s per IP).
+# Uncomment to enable. Without it the Worker uses a best-effort in-memory limiter.
+# [[unsafe.bindings]]
+# name = "RATE_LIMITER"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 10, period = 60 }
+
+[observability]
+enabled = false

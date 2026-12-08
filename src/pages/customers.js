@@ -1,0 +1,144 @@
+import * as db from '../services/storage.js';
+import { pageHeader, emptyState, badge, paginate, moreButton, confirmDialog, toast, handleError, actionSheet } from '../components/ui.js';
+import { openCustomerForm } from '../components/forms.js';
+import { icon } from '../utils/icons.js';
+import { esc, money, fmtDate, initials, waLink } from '../utils/format.js';
+import { debounce } from '../utils/dom.js';
+import { searchCustomers, deleteCustomer, customerLinks } from '../services/customer.js';
+import { customerFinance } from '../services/financial.js';
+import { exportCSV } from '../services/import-export.js';
+
+const state = { q: '', status: 'active', sort: 'name', shown: 50 };
+
+function list() {
+  let rows = searchCustomers(state.q, { includeArchived: state.status !== 'active' });
+  if (state.status === 'archived') rows = rows.filter((c) => c.status === 'archived');
+  const sorters = {
+    name: (a, b) => a.name.localeCompare(b.name),
+    latest: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
+    outstanding: (a, b) => customerFinance(b.id).outstanding - customerFinance(a.id).outstanding,
+  };
+  return [...rows].sort(sorters[state.sort]);
+}
+
+export async function customerActions(c) {
+  const archived = c.status === 'archived';
+  return actionSheet(c.name, [
+    { label: 'View profile', icon: 'eye', onClick: () => (location.hash = `#/customers/${c.id}`) },
+    { label: 'New order for this customer', icon: 'plus', onClick: () => (location.hash = `#/orders/new?customer=${c.id}`) },
+    { label: 'Edit customer', icon: 'pencil', onClick: () => openCustomerForm(c.id) },
+    ...(c.whatsapp || c.phone ? [{ label: 'WhatsApp', icon: 'message-circle', onClick: () => window.open(waLink(c.whatsapp || c.phone), '_blank', 'noopener') }] : []),
+    archived
+      ? { label: 'Restore customer', icon: 'archive-restore', onClick: () => { db.restore('customers', c.id); toast('Customer restored'); } }
+      : { label: 'Archive customer', icon: 'archive', onClick: () => archiveCustomer(c) },
+    { label: 'Delete customer', icon: 'trash-2', tone: 'danger', onClick: () => removeCustomer(c) },
+  ]);
+}
+
+export async function archiveCustomer(c) {
+  const ok = await confirmDialog({ title: 'Archive customer?', message: `${c.name} will be hidden from customer lists and pickers. All orders, invoices and payments are kept. You can restore the customer at any time.`, confirmText: 'Archive' });
+  if (!ok) return;
+  try { db.archive('customers', c.id); toast('Customer archived'); } catch (e) { handleError(e); }
+}
+
+export async function removeCustomer(c, after) {
+  const l = customerLinks(c.id);
+  if (l.orders || l.invoices || l.payments) {
+    const ok = await confirmDialog({ title: 'Cannot delete this customer', message: `${c.name} has ${l.orders} order(s), ${l.invoices} invoice(s) and ${l.payments} payment(s). Deleting would break your transaction history. Archive the customer instead?`, confirmText: 'Archive instead' });
+    if (ok) { try { db.archive('customers', c.id); toast('Customer archived'); after && after(); } catch (e) { handleError(e); } }
+    return;
+  }
+  const ok = await confirmDialog({ title: 'Delete customer?', message: `This permanently deletes ${c.name}${l.measurements ? ` and ${l.measurements} measurement record(s)` : ''}. This cannot be undone.`, confirmText: 'Delete', tone: 'danger' });
+  if (!ok) return;
+  try { deleteCustomer(c.id); toast('Customer deleted'); after && after(); } catch (e) { handleError(e); }
+}
+
+function body() {
+  const all = list();
+  const { items, more, total } = paginate(all, state.shown);
+  if (!total) {
+    const none = !db.getAll('customers').length;
+    return emptyState(none
+      ? { iconName: 'users', title: 'No customers yet', text: 'Add your first customer to start taking orders and measurements.', action: `<button class="btn btn-primary" data-action="new">${icon('user-plus', 18)}<span>Add Customer</span></button>` }
+      : { iconName: 'search', title: 'No matching customers', text: 'Try a different name, phone number or customer ID.' });
+  }
+  return `
+    <p class="muted sm mb-2">${total} customer${total === 1 ? '' : 's'}</p>
+    <div class="card d-only"><div class="table-wrap"><table class="table">
+      <thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th class="r">Orders</th><th class="r">Outstanding</th><th>Added</th><th></th></tr></thead>
+      <tbody>${items.map((c) => {
+        const f = customerFinance(c.id);
+        return `<tr class="clickable" data-id="${c.id}">
+          <td><div class="row" style="flex-wrap:nowrap"><div class="avatar">${esc(initials(c.name))}</div><div><div class="cell-title">${esc(c.name)} ${c.status === 'archived' ? badge('Archived', 'muted') : ''}</div><div class="cell-sub">${esc(c.email || c.preferredStyle || '')}</div></div></div></td>
+          <td class="nowrap">${esc(c.phone || '—')}</td><td class="nowrap">${esc(c.code)}</td>
+          <td class="r">${f.orderCount}</td><td class="r nowrap ${f.outstanding > 0 ? 'text-danger strong' : ''}">${money(f.outstanding)}</td>
+          <td class="nowrap">${fmtDate(c.createdAt)}</td>
+          <td class="cell-actions">
+            ${c.whatsapp || c.phone ? `<a class="icon-btn sm" href="${esc(waLink(c.whatsapp || c.phone))}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp ${esc(c.name)}">${icon('message-circle', 18)}</a>` : ''}
+            <button class="icon-btn sm" data-edit="${c.id}" title="Edit" aria-label="Edit ${esc(c.name)}">${icon('pencil', 18)}</button>
+            <button class="icon-btn sm" data-more="${c.id}" title="More actions" aria-label="More actions for ${esc(c.name)}">${icon('ellipsis', 18)}</button>
+          </td></tr>`;
+      }).join('')}</tbody></table></div></div>
+    <div class="m-only m-list">${items.map((c) => {
+      const f = customerFinance(c.id);
+      return `<div class="m-card" data-id="${c.id}" role="link" tabindex="0">
+        <div class="m-card-top">
+          <div class="row" style="flex-wrap:nowrap;min-width:0"><div class="avatar">${esc(initials(c.name))}</div><div style="min-width:0"><div class="m-card-title truncate">${esc(c.name)}</div><div class="m-card-sub">${esc([c.phone, c.code].filter(Boolean).join(' · '))}</div></div></div>
+          <button class="icon-btn sm" data-more="${c.id}" aria-label="Actions for ${esc(c.name)}">${icon('ellipsis', 18)}</button>
+        </div>
+        <div class="m-card-meta"><span>${f.orderCount} order${f.orderCount === 1 ? '' : 's'}</span>${f.outstanding > 0 ? `<span class="text-danger strong">${money(f.outstanding)} outstanding</span>` : ''}${c.status === 'archived' ? badge('Archived', 'muted') : ''}</div>
+      </div>`;
+    }).join('')}</div>
+    ${moreButton(more)}`;
+}
+
+export async function render(el, { query, setQuery }) {
+  if (query.q !== undefined) state.q = query.q;
+  el.innerHTML = `
+    ${pageHeader({
+      title: 'Customers', subtitle: 'Manage customer details, measurements and history',
+      actions: `<button class="btn btn-secondary" data-action="export">${icon('file-spreadsheet', 18)}<span>Export CSV</span></button>
+                <button class="btn btn-primary" data-action="new">${icon('user-plus', 18)}<span>Add Customer</span></button>`,
+    })}
+    <div class="toolbar">
+      <div class="search-box">${icon('search', 18)}<input type="search" id="c-q" placeholder="Search name, phone or customer ID" value="${esc(state.q)}" aria-label="Search customers"></div>
+      <select id="c-status" aria-label="Filter by status">
+        <option value="active" ${state.status === 'active' ? 'selected' : ''}>Active customers</option>
+        <option value="archived" ${state.status === 'archived' ? 'selected' : ''}>Archived</option>
+        <option value="all" ${state.status === 'all' ? 'selected' : ''}>All customers</option>
+      </select>
+      <select id="c-sort" aria-label="Sort customers">
+        <option value="name" ${state.sort === 'name' ? 'selected' : ''}>Sort: Name A–Z</option>
+        <option value="latest" ${state.sort === 'latest' ? 'selected' : ''}>Sort: Latest added</option>
+        <option value="oldest" ${state.sort === 'oldest' ? 'selected' : ''}>Sort: Oldest first</option>
+        <option value="outstanding" ${state.sort === 'outstanding' ? 'selected' : ''}>Sort: Outstanding</option>
+      </select>
+    </div>
+    <div id="c-body">${body()}</div>`;
+
+  const bodyEl = el.querySelector('#c-body');
+  const rerender = () => { bodyEl.innerHTML = body(); };
+  el.querySelector('#c-q').addEventListener('input', debounce((e) => { state.q = e.target.value; state.shown = 50; setQuery({ q: state.q }); rerender(); }, 150));
+  el.querySelector('#c-status').addEventListener('change', (e) => { state.status = e.target.value; state.shown = 50; rerender(); });
+  el.querySelector('#c-sort').addEventListener('change', (e) => { state.sort = e.target.value; rerender(); });
+
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-action]');
+    if (a?.dataset.action === 'new') return openCustomerForm(null, { onSaved: (c) => (location.hash = `#/customers/${c.id}`) });
+    if (a?.dataset.action === 'export') { const n = exportCSV('customers'); toast(`Exported ${n} customers`); return; }
+    if (a?.dataset.action === 'more') { state.shown += 50; rerender(); return; }
+    const edit = e.target.closest('[data-edit]');
+    if (edit) return openCustomerForm(edit.dataset.edit);
+    const more = e.target.closest('[data-more]');
+    if (more) { e.stopPropagation(); return customerActions(db.getById('customers', more.dataset.more)); }
+    if (e.target.closest('a')) return;
+    const row = e.target.closest('[data-id]');
+    if (row) location.hash = `#/customers/${row.dataset.id}`;
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.m-card[data-id]')) location.hash = `#/customers/${e.target.dataset.id}`;
+  });
+
+  if (query.new) { setQuery({ new: '' }); openCustomerForm(null, { onSaved: (c) => (location.hash = `#/customers/${c.id}`) }); }
+}

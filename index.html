@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tailor Management System</title>
+  <meta name="description" content="Offline-capable tailor shop management: customers, measurements, orders, production, invoices, payments, expenses and reports.">
+  <meta name="theme-color" content="#4F46E5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1120" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tailor MS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    (function () {
+      try {
+        var db = JSON.parse(localStorage.getItem('tms.db.v1') || 'null');
+        var t = db && db.settings && db.settings.appearance && db.settings.appearance.theme || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#view">Skip to content</a>
+
+  <!-- Splash shown until the app boots -->
+  <div id="splash" aria-hidden="true">
+    <img src="assets/icons/icon-192.png" alt="" width="72" height="72">
+    <div class="splash-name">Tailor Management System</div>
+    <div class="splash-bar"><span></span></div>
+  </div>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <img src="assets/icons/icon-192.png" alt="" width="34" height="34" class="brand-logo">
+        <div class="brand-text"><strong id="brand-name">Tailor MS</strong><span>Management System</span></div>
+        <button class="icon-btn sidebar-collapse" id="sidebar-collapse" type="button" aria-label="Collapse sidebar"></button>
+      </div>
+      <nav class="side-nav" id="side-nav"></nav>
+      <div class="sidebar-foot" id="sidebar-foot"></div>
+    </aside>
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu"></button>
+        <div class="topbar-title" id="topbar-title">Dashboard</div>
+        <button class="search-trigger" id="search-btn" type="button" aria-label="Search (Ctrl+K)">
+          <span class="search-trigger-ic"></span><span class="search-trigger-text">Search customers, orders, invoices…</span><kbd>Ctrl K</kbd>
+        </button>
+        <div class="topbar-actions">
+          <span class="net-badge" id="net-badge" role="status" aria-live="polite"></span>
+          <button class="icon-btn search-mobile" id="search-btn-m" type="button" aria-label="Search"></button>
+          <button class="btn btn-primary quick-btn" id="quick-btn" type="button" aria-haspopup="dialog"></button>
+        </div>
+      </header>
+      <div id="banner-root"></div>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Primary"></nav>
+    <button class="fab" id="fab" type="button" aria-label="Quick actions"></button>
+  </div>
+
+  <div id="lock-root"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="print-root" aria-hidden="true"></div>
+
+  <noscript><p style="padding:24px;font-family:sans-serif">This application requires JavaScript.</p></noscript>
+  <script type="module" src="src/app/main.js"></script>
+</body>
+</html>

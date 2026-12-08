@@ -1,0 +1,18 @@
+# Cloudflare Wrangler local state and secrets files (secrets belong in `wrangler secret put` only)
+cloudflare-worker/.wrangler/
+cloudflare-worker/.dev.vars
+cloudflare-worker/node_modules/
+.dev.vars
+.env
+.env.*
+
+# Python / test artifacts
+__pycache__/
+*.pyc
+tests/output/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
