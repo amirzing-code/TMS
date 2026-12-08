@@ -9,6 +9,9 @@ const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
 /** The stamp text may already be translated by the document model. */
 const isVoid = (doc) => doc.stamp === 'CANCELLED' || doc.stamp === td('CANCELLED');
 
+// Row-number columns are hidden in the narrow on-screen preview (never in print/PDF).
+const colClass = (c) => [c?.align === 'right' ? 'r' : '', c?.label === '#' ? 'doc-num' : ''].filter(Boolean).join(' ');
+
 export function docHTML(doc) {
   const b = doc.business;
   return `<article class="doc ${doc.landscape ? 'doc-landscape' : ''}">
@@ -24,8 +27,8 @@ export function docHTML(doc) {
       <table class="doc-meta">${doc.meta.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     </section>
     <table class="doc-table">
-      <thead><tr>${doc.table.columns.map((c) => `<th class="${c.align === 'right' ? 'r' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
-      <tbody>${doc.table.rows.map((r) => `<tr>${r.map((cell, i) => `<td class="${doc.table.columns[i]?.align === 'right' ? 'r' : ''}">${nl2br(cell)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${doc.table.columns.length}">${t('No records.')}</td></tr>`}</tbody>
+      <thead><tr>${doc.table.columns.map((c) => `<th class="${colClass(c)}">${esc(c.label)}</th>`).join('')}</tr></thead>
+      <tbody>${doc.table.rows.map((r) => `<tr>${r.map((cell, i) => `<td class="${colClass(doc.table.columns[i])}">${nl2br(cell)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${doc.table.columns.length}">${t('No records.')}</td></tr>`}</tbody>
     </table>
     ${doc.totals.length ? `<table class="doc-totals">${doc.totals.map(([k, v, o = {}]) => `<tr class="${o.bold ? 'strong' : ''} ${o.big ? 'big' : ''}"><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
     ${doc.stamp ? `<div class="doc-stamp ${isVoid(doc) ? 'void' : ''}">${esc(doc.stamp)}</div>` : ''}
